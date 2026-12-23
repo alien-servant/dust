@@ -40,7 +40,34 @@ nav button{border-radius:14px}nav .on{color:#12232a;background:#a1ebd1}
 #portraitInfo h2{margin:6px 0;font-size:clamp(20px,3vw,38px);letter-spacing:-1px}
 #inspect{padding:9px 12px;border-radius:12px}
 </style>
-<div id=portraitInfo><small>DUST BREAK</small><h2>The messy roommate</h2>Drag to rotate<button style="display:block" class=on id=returnGame>Back to game</button></div>
+<style>
+#fitting{position:fixed;right:4%;bottom:6%;pointer-events:auto;width:188px;background:#0c171fe6;border:1px solid #ffffff32;border-radius:18px;padding:14px;color:#fff8e7}
+#fitting label{display:flex;justify-content:space-between;align-items:center;height:34px}
+#fitting input{width:116px;accent-color:#98e8d1}
+#fitting button{padding:9px 6px;border-radius:11px;font-size:12px;flex:1}
+#fitting div{display:flex;gap:4px;margin-top:6px}
+@media(orientation:portrait){
+ #portraitInfo{top:max(13px,env(safe-area-inset-top));left:4%;right:4%;bottom:auto!important;font-size:11px}
+ #portraitInfo h2{font-size:17px;margin:4px 0}
+ #returnGame{position:absolute;right:0;top:0;margin-top:1px!important}
+ #fitting{left:4%;right:4%;width:auto;bottom:max(10px,env(safe-area-inset-bottom));padding:8px 12px}
+ #fitting label{display:inline-flex;width:48%;gap:4px;font-size:12px;height:26px}
+ #fitting input{width:65%;min-width:0}
+ #fitting small{display:none}
+}
+@media(orientation:landscape) and (max-width:850px){
+ #fitting{right:2%;width:155px;padding:8px}
+ #fitting input{width:90px}#fitting label{height:27px;font-size:11px}
+ #fitting button{font-size:10px;padding:8px 3px}
+ #portraitInfo h2{max-width:145px;font-size:18px}
+}
+</style>
+<div id=portraitInfo><section hidden id=fitting><small>BODY FIT</small>
+<label>Height<input type=range id=stature min=91 max=109 value=100></label>
+<label>Build<input type=range id=build min=88 max=119 value=103></label>
+<div><button id=zoomBody>Face</button><button id=walkDemo>Walk</button><button id=restore>Reset</button></div>
+</section>
+<small>DUST BREAK</small><h2>The messy roommate</h2>Drag to rotate<button style="display:block" class=on id=returnGame>Back to game</button></div>
 <div id=options><button id=inspect>Roommate</button><button id=map>Floor plan</button><button id=pause aria-label="Pause and settings">Ⅱ</button></div>
 <div id=menu hidden><article><small>DUST BREAK / SUNSET LOFT</small><h2>Shift paused</h2>
 <p>Tap a sparkle to walk over and clean it. Use Floor plan to reach another room. Drag the view to turn, or steer with the joystick.</p>
@@ -53,6 +80,7 @@ nav button{border-radius:14px}nav .on{color:#12232a;background:#a1ebd1}
 <button><svg viewBox="0 0 32 32"><path d="M7 13h13l6 9-3 5H6l-3-5zM4 21h21M23 2v8m-4-4h8M10 6v3M8 8h4"/></svg>Sponge</button>
 </nav><button id=action>Clean</button></footer>
 <div id=win hidden><small>SHIFT COMPLETE</small><h1>Spotless!</h1><p id=stats></p><button onclick="location.reload()">Play again</button></div>
+<script src="roommate.js?v=1"></script>
 <script>
 /*
 The MIT License
@@ -453,11 +481,12 @@ let sm=task==='smoke',scrub=task&&!sm
 elapsed+=dt
 pace=T.MathUtils.damp(pace,moving?1:0,15,dt)
 gait=T.MathUtils.damp(gait,pause<=0&&trips<2&&jobs.length?1:0,10,dt)
-pose(friend,time*8,gait,-1,false)
+if(araBody)araBody.update(dt,gait,time<until?Math.sin(pi*Math.min(1,(until-time)/1.8)):0)
+else pose(friend,time*8,gait,-1,false)
 friend.head.userData.blink(Math.pow(Math.max(0,Math.cos(time*1.94+1)),340))
 friend.head.rotation.x-=time<until?.24*Math.sin((until-time)*1.74):0
 friend.head.rotation.y+=.13*Math.sin(time*1.6)
-cup.rotation.x=time<until&&notice.startsWith('Roommate spilled')?1.27*Math.sin(pi*Math.min(1,(until-time)/1.8)):0
+cup.rotation.x=time<until&&notice.startsWith('Roommate spilled')?(araBody?-1.27:1.27)*Math.sin(pi*Math.min(1,(until-time)/1.8)):0
 pose(player,walk,sm?0:pace,sm?elapsed:-1,scrub)
 if(scrub)task.g.scale.setScalar(Math.max(.001,1-elapsed/1.15))
 if(task&&elapsed>=(sm?3.65:1.15)){
@@ -868,7 +897,7 @@ function showMate(){
  document.body.classList.toggle('portrait',preview)
  if(preview){
   oldPos.copy(mate.position);oldYaw=mate.rotation.y
-  studio.add(mate);mate.position.set(0,0,0);turn=-.28
+  cup.rotation.x=0;studio.add(mate);mate.position.set(0,0,0);turn=-.28
  }else{
   s.add(mate);mate.position.copy(oldPos);mate.rotation.y=oldYaw
  }
@@ -879,17 +908,170 @@ $('view').addEventListener('pointerdown',e=>{if(preview)hold=e.clientX})
 $('view').addEventListener('pointermove',e=>{if(preview&&hold!=null){turn-=(e.clientX-hold)*.009;hold=e.clientX}})
 $('view').addEventListener('lostpointercapture',()=>hold=null)
 function drawPortrait(){
- studioTime+=Math.min(clock.getDelta(),.08)
+ let delta=Math.min(clock.getDelta(),.08);studioTime+=delta
  let a=studioTime
  portrait.aspect=innerWidth/innerHeight;portrait.updateProjectionMatrix()
  portrait.position.set(0,1.735,portrait.aspect<.75?-1.72:-1.38)
  portrait.lookAt(0,1.608,0)
- pose(friend,0,0,-1,false)
  mate.rotation.y=turn
+ if(araBody){
+  let h=mate.scale.y,phone=portrait.aspect<1
+  if(whole){
+   portrait.position.set(0,1.34*h,-(phone?4.73:3.91)*h)
+   portrait.lookAt(0,(phone?.91:.94)*h,0)
+  }else{
+   portrait.position.set(0,1.74*h,phone?-1.62:-1.25)
+   portrait.lookAt(0,1.635*h,0)
+  }
+  araBody.update(delta,demo?1:0,0)
+ }else pose(friend,0,0,-1,false)
  friend.body.position.y=.92+.006*Math.sin(2.1*a)
  friend.head.rotation.set(.036*Math.sin(1.67*a),.08*Math.sin(1.05*a),-.038)
  friend.head.userData.blink(Math.pow(Math.max(0,Math.cos(2*a+1)),320))
  r.render(studio,portrait)
+}
+
+// Decode the optimized, clothed Ara export. The game never needs the creator service.
+function attachBody(data){
+ const decode=(raw,type=Uint8Array)=>new type(Uint8Array.from(atob(raw),c=>c.charCodeAt(0)).buffer)
+ const rig=new T.Group(),geometry=new T.BufferGeometry()
+ const bones=data.bones.map(n=>{
+  let b=new T.Bone();b.name=n.name
+  if(n.rotation)b.quaternion.fromArray(n.rotation)
+  if(n.translation)b.position.fromArray(n.translation)
+  return b
+ })
+ data.bones.forEach((n,i)=>n.children?.forEach(c=>bones[i].add(bones[c])))
+ rig.add(bones[1]);rig.updateMatrixWorld(true)
+ let p=Float32Array.from(decode(data.pos,Int16Array),v=>v/16000),count=p.length/3
+ let j=decode(data.joint),w=decode(data.wt),joints=new Uint8Array(4*count),weights=new Float32Array(4*count)
+ for(let i=0;i<count;i++){
+  joints.set(j.subarray(i*3,i*3+3),i*4)
+  let a=w[2*i]/255,b=Math.min(1-a,w[2*i+1]/255)
+  weights.set([a,b,1-a-b,0],4*i)
+ }
+ let palette=[0xb66f53,0,0,0,0,0,0,0,0x394655,0x334458,0x334458,0x2d394a,0x35475b,0x887450,0x1a1b24,0x22242b,0x1b293c,0xcfb795,0xe0bc80,0x242428,0xe6dbcb,0x171919,0xd4c9b8,0x373433]
+ let rgb=new Float32Array(p.length),n=0
+ data.ids.forEach((size,id)=>{
+  for(let k=0;k<size;k++,n++){
+   let x=Math.abs(p[3*n]),y=p[3*n+1],z=p[3*n+2],color=palette[id]
+   if(id===16||id===17){
+    let sleeve=x>.202+(y-1.4)*.08
+    color=sleeve?0xc4a885:0x1b293b
+    if(sleeve&&z>.154)color=z>.173&&z<.183?0xdaba89:0x17202e
+    if(!sleeve&&y<1.105)color=y<1.08?0x192637:0x9a8262
+   }
+   let shade=id===0?1:1+.035*Math.sin(301*x+68*y)*Math.cos(175*z)
+   new T.Color(color).multiplyScalar(shade).toArray(rgb,3*n)
+  }
+ })
+ for(let [key,array,size,normalize] of [['position',p,3],['normal',decode(data.norm,Int8Array),3,true],['skinIndex',joints,4],['skinWeight',weights,4],['color',rgb,3]]){
+  geometry.setAttribute(key,new T.BufferAttribute(array,size,normalize))
+ }
+ geometry.setIndex(new T.BufferAttribute(decode(data.index,Uint16Array),1))
+ let material=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.84})
+ // Use rest-space coordinates so the piping and knit cuffs deform with the jacket.
+ let part=new Float32Array(count),offset=0
+ data.ids.forEach((size,i)=>{part.fill(i,offset,offset+size);offset+=size})
+ geometry.setAttribute('part',new T.BufferAttribute(part,1))
+ material.onBeforeCompile=shader=>{
+  let decl='varying vec3 rest; varying float section;\n'
+  shader.vertexShader=decl+'attribute float part;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nrest=position; section=part;')
+  shader.fragmentShader=decl+shader.fragmentShader.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    float x=abs(rest.x), y=rest.y,z=rest.z;
+    vec3 navy=vec3(.013,.024,.043),tan=vec3(.49,.338,.22),gold=vec3(.75,.54,.29);
+    if(section>15.5&&section<17.5){
+     float seam=x-.19-.07*(y-1.4)-.095*(1.-smoothstep(1.18,1.35,y));
+     vec3 cloth=mix(navy,tan,smoothstep(-.002,.002,seam));
+     if(abs(seam)<.003)cloth=navy*.55;
+     if(seam>0.&&x>.36){
+      float cuff=dot(vec3(x,y,z)-vec3(.507,1.152,.215),vec3(-.505,.482,-.716));
+      if(cuff<.092)cloth=(abs(cuff-.049)<.005||abs(cuff-.073)<.005)?gold:navy;
+     }
+     if(seam<0.&&y<1.108)cloth=abs(y-1.084)<.005?gold:navy;
+     if(z>.08){
+      vec2 pos=(rest.xy-vec2(.106,1.439))*vec2(1.,.85);
+      float oval=length(vec2(max(pos.x,0.),pos.y));
+      if(pos.x>-.023&&((oval>.021&&oval<.029)||pos.x<-.016&&abs(pos.y)<.029))cloth=gold;
+     }
+     diffuseColor.rgb=cloth;
+    }
+    if(section>7.5&&section<18.5){
+     float weave=sin(990.*y)*sin(970.*(x+z));
+     diffuseColor.rgb*=1.+.046*weave+.027*sin(570.*(x+y));
+    }
+  `)
+ }
+ let model=new T.SkinnedMesh(geometry,material)
+ model.bind(new T.Skeleton(bones.slice(2)))
+ model.castShadow=model.receiveShadow=true;model.frustumCulled=false;rig.add(model)
+ const mixer=new T.AnimationMixer(rig)
+ const [walking,standing]=data.clips.map(([name,raw,tracks])=>{
+  let times=decode(raw,Float32Array)
+  let channels=tracks.map(([id,rot,values])=>{
+   let type=rot?T.QuaternionKeyframeTrack:T.VectorKeyframeTrack
+   return new type(bones[id].name+(rot?'.quaternion':'.position'),times,decode(values,Float32Array))
+  })
+  return mixer.clipAction(new T.AnimationClip(name,-1,channels)).play()
+ })
+ // The imported skeleton faces +Z. Dust uses -Z for forward.
+ rig.rotation.y=pi
+ let headPivot=group(0,-.074,-.011,bones[7]);headPivot.rotation.y=pi
+ const collar=group(0,0,0,bones[6]);collar.rotation.x=-.32
+ for(let side of [-1,1]){
+  let band=[[0,-.075,.139],[side*.062,-.03,.112],[side*.096,-.004,.054],[side*.086,.002,-.035],[0,.008,-.066]]
+  line(collar,0x182034,.022,...band)
+  line(collar,0xd7b982,.005,...band.map(([x,y,z])=>[x*1.14,y+.016,z*1.12]))
+ }
+ let holder=group(0,.093,.04,bones[44])
+ let jointsByName=Object.fromEntries(bones.map(b=>[b.name,b]))
+ const targetQ=new T.Quaternion(),axis=new V(0,1,0)
+ function orient(bone,dir){
+  let inParent=dir.clone().applyQuaternion(rig.getWorldQuaternion(targetQ))
+  inParent.applyQuaternion(bone.parent.getWorldQuaternion(targetQ).invert())
+  let along=axis.clone().applyQuaternion(bone.quaternion)
+  bone.quaternion.premultiply(targetQ.setFromUnitVectors(along,inParent.normalize()))
+ }
+ function update(dt,speed,spill){
+  walking.setEffectiveWeight(speed);standing.setEffectiveWeight(1-speed);mixer.update(dt)
+  // Keep the right elbow tucked and the drink upright while the legs follow the walk cycle.
+  orient(jointsByName.RightArm,new V(-.20,-1,.08))
+  orient(jointsByName.RightForeArm,new V(.14,.23-spill*.58,1))
+  orient(jointsByName.RightHand,new V(.1,.12,1))
+  holder.quaternion.copy(holder.parent.getWorldQuaternion(targetQ)).invert().multiply(rig.getWorldQuaternion(new T.Quaternion()))
+  friend.head.rotation.set(0,0,0);rig.updateWorldMatrix(true,true);model.skeleton.update()
+ }
+ mate.clear();mate.add(rig);shadow(mate,0,0,1.16,.76)
+ headPivot.add(friend.head);friend.head.position.set(0,0,0);friend.head.scale.setScalar(.94)
+ holder.add(cup);cup.position.set(.035,0,.018);cup.scale.setScalar(.83)
+ mate.scale.set(1.03,1,1.03)
+ return {update,rig,model,bones}
+}
+let araBody
+if(window.DustRig){
+ try{araBody=attachBody(window.DustRig)}catch(err){console.warn('Roommate asset error',err)}
+ delete window.DustRig
+}
+ // Arcade portrait controls change only this device's roommate.
+const fitPanel=$('fitting')
+let whole=true,demo=false
+function sizeMate(){
+ const h=Number($('stature').value)/100,w=Number($('build').value)/100
+ mate.scale.set(w,h,1+(w-1)*.75)
+ try{localStorage.setItem('dust.ara.fit',JSON.stringify([h,w]))}catch{}
+}
+if(araBody){
+ fitPanel.hidden=false
+ try{
+  let [h,w]=JSON.parse(localStorage.getItem('dust.ara.fit')||'[1,1.03]')
+  $('stature').value=Math.round(100*h);$('build').value=Math.round(100*w)
+ }catch{}
+ $('stature').oninput=$('build').oninput=sizeMate
+ $('zoomBody').onclick=()=>{whole=!whole;$('zoomBody').textContent=whole?'Face':'Full body'}
+ $('walkDemo').onclick=()=>{demo=!demo;$('walkDemo').textContent=demo?'Stand':'Walk'}
+ $('restore').onclick=()=>{$('stature').value=100;$('build').value=103;sizeMate()}
+ sizeMate()
 }
 
 frame()
