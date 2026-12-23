@@ -26,8 +26,8 @@ const canvas=document.getElementById('c'),engine=new BABYLON.Engine(canvas,true)
 scene.clearColor=new BABYLON.Color4(.05,.06,.08,1);
 scene.createDefaultEnvironment({createGround:false,createSkybox:false});
 scene.environmentIntensity=.55;
-const camera=new BABYLON.ArcRotateCamera('cam',-Math.PI/2,.82,23,new BABYLON.Vector3(0,1,0),scene);
-camera.attachControl(canvas,true);camera.lowerRadiusLimit=12;camera.upperRadiusLimit=30;camera.upperBetaLimit=1.2;camera.fov=.95;
+const camera=new BABYLON.ArcRotateCamera('cam',-Math.PI/2,.92,innerWidth<innerHeight?27:20,new BABYLON.Vector3(0,.8,-1),scene);
+camera.attachControl(canvas,true);camera.lowerRadiusLimit=10;camera.upperRadiusLimit=34;camera.upperBetaLimit=1.25;camera.lowerBetaLimit=.45;camera.fov=1.0;
 new BABYLON.HemisphericLight('sky',new BABYLON.Vector3(0,1,0),scene).intensity=.95;
 const sun=new BABYLON.DirectionalLight('sun',new BABYLON.Vector3(-.45,-1,.35),scene);sun.intensity=2.2;sun.position.set(-6,10,5);
 const shadowGen=new BABYLON.ShadowGenerator(2048,sun);shadowGen.useBlurExponentialShadowMap=true;shadowGen.blurKernel=32;
@@ -105,7 +105,7 @@ let x=joy.x+(keys.d?1:0)-(keys.a?1:0),z=joy.y+(keys.s?1:0)-(keys.w?1:0);const l=
 player.position.x=Math.max(-8.2,Math.min(8.2,player.position.x+x*sp));
 player.position.z=Math.max(-6.2,Math.min(6.2,player.position.z+z*sp));
 if(x||z)player.rotation.y=Math.atan2(x,z);if(window.__setWalk)window.__setWalk(!!(x||z));
-camera.target.set(player.position.x*.35,1,player.position.z*.35-1);
+camera.target.set(player.position.x*.25,.8,player.position.z*.25-1.2);
 const t=performance.now()/300;messes.forEach((m,i)=>{if(!m.done)m.mesh.scaling.setAll(1+Math.sin(t+i)*.08)})});
 
 
@@ -135,17 +135,23 @@ box('baseboardRight',.08,.28,14,8.8,.14,0,mat('baseboardR',.92,.9,.86,.55));
 for(let i=0;i<12;i++){const m=scene.getMeshByName('book'+i);if(m)m.isVisible=false}
 for(let i=0;i<3;i++){['cushion','pillow'].forEach(k=>{const m=scene.getMeshByName(k+i);if(m)m.isVisible=false})}
 msg.textContent='Loading real scanned furniture…';
-let loadedCount=0;
-function loadModel(name,x,z,rotY,targetW){
+let loadedCount=0,failedNames=[],totalModels=16;
+function loadMsg(){msg.textContent='Real assets loaded '+loadedCount+'/'+totalModels+(failedNames.length?' · failed: '+failedNames.join(', '):' — walk to a mess.')}
+async function loadModel(name,x,z,rotY,targetW,yOff=0){
  const root='https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/'+name+'/';
- BABYLON.SceneLoader.ImportMeshAsync('',root,name+'_1k.gltf',scene).then(r=>{
+ try{
+  const gltf=await (await fetch(root+name+'_1k.gltf')).json();
+  (gltf.buffers||[]).forEach(b=>{if(b.uri&&!b.uri.startsWith('http')&&!b.uri.startsWith('data:'))b.uri=root+b.uri});
+  (gltf.images||[]).forEach(im=>{if(im.uri&&im.uri.startsWith('textures/'))im.uri='https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/'+name+'/'+im.uri.slice(9)});
+  const blobUrl=URL.createObjectURL(new Blob([JSON.stringify(gltf)],{type:'model/gltf+json'}));
+  const r=await BABYLON.SceneLoader.ImportMeshAsync('',blobUrl,undefined,scene,undefined,'.gltf');
   const rootNode=new BABYLON.TransformNode(name+'Root',scene);
   r.meshes.forEach(m=>{if(m.parent===null)m.parent=rootNode;m.receiveShadows=true;shadowGen.addShadowCaster(m)});
   const bb=rootNode.getHierarchyBoundingVectors();const size=bb.max.subtract(bb.min);
   const sc=targetW/Math.max(size.x,.001);rootNode.scaling.setAll(sc);
-  rootNode.position.set(x,-bb.min.y*sc,z);rootNode.rotation.y=rotY;
-  loadedCount++;msg.textContent='Real furniture loaded: '+loadedCount+'/11 — walk to a mess.';
- }).catch(e=>{msg.textContent='One asset failed to load: '+name});
+  rootNode.position.set(x,-bb.min.y*sc+yOff,z);rootNode.rotation.y=rotY;
+  loadedCount++;loadMsg();
+ }catch(e){failedNames.push(name);loadMsg();console.error(name,e)}
 }
 loadModel('sofa_03',-3.8,-5.1,0,4.6);
 loadModel('modern_coffee_table_01',-3.8,-3.1,0,2.3);
@@ -167,12 +173,17 @@ BABYLON.SceneLoader.ImportMeshAsync('','https://assets.babylonjs.com/meshes/','X
  r.animationGroups.forEach(g=>{const n=g.name.toLowerCase();if(n.includes('walk'))walkAnim=g;if(n.includes('idle'))idleAnim=g});
  if(idleAnim)idleAnim.start(true);
  window.__setWalk=moving=>{if(walkAnim&&idleAnim){if(moving&&!walkAnim.isPlaying){idleAnim.stop();walkAnim.start(true)}if(!moving&&!idleAnim.isPlaying){walkAnim.stop();idleAnim.start(true)}}};
- msg.textContent='Real character loaded.';
+ loadMsg();
 }).catch(e=>{msg.textContent='Character failed to load.'});
 loadModel('television_02',-7.9,-1.5,Math.PI/2,1.7);
 loadModel('wall_clock',2.2,-6.75,0,.65);
 loadModel('hanging_picture_frame_01',-6.8,-6.75,0,1.0);
 loadModel('desk_lamp_arm_01',5.6,2.4,-.6,.8);
+loadModel('industrial_storage_cart',7.4,3.2,-.4,1.5);
+loadModel('all_purpose_cleaner',6.7,2.5,.4,.28);
+loadModel('bleach_bottle',7.05,2.45,-.3,.3);
+loadModel('trashbag',8.1,5.6,.7,.85);
+loadModel('cardboard_box_01',-7.9,5.3,.35,1.0);
 ['poster1','poster2','lampshade','lampstand','window'].forEach(n=>{const m=scene.getMeshByName(n);if(m)m.isVisible=false});
 for(let i=0;i<7;i++){const m=scene.getMeshByName('blind'+i);if(m)m.isVisible=false}
 
