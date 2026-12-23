@@ -25,11 +25,11 @@ button.on{background:#f59e0b;color:#111}
 const canvas=document.getElementById('c'),engine=new BABYLON.Engine(canvas,true),scene=new BABYLON.Scene(engine);
 scene.clearColor=new BABYLON.Color4(.05,.06,.08,1);
 scene.createDefaultEnvironment({createGround:false,createSkybox:false});
-scene.environmentIntensity=.55;
+scene.environmentIntensity=.42;
 const camera=new BABYLON.ArcRotateCamera('cam',-Math.PI/2,.92,innerWidth<innerHeight?27:20,new BABYLON.Vector3(0,.8,-1),scene);
 camera.attachControl(canvas,true);camera.lowerRadiusLimit=10;camera.upperRadiusLimit=34;camera.upperBetaLimit=1.25;camera.lowerBetaLimit=.45;camera.fov=1.0;
-new BABYLON.HemisphericLight('sky',new BABYLON.Vector3(0,1,0),scene).intensity=.95;
-const sun=new BABYLON.DirectionalLight('sun',new BABYLON.Vector3(-.45,-1,.35),scene);sun.intensity=2.2;sun.position.set(-6,10,5);
+new BABYLON.HemisphericLight('sky',new BABYLON.Vector3(0,1,0),scene).intensity=.55;
+const sun=new BABYLON.DirectionalLight('sun',new BABYLON.Vector3(-.45,-1,.35),scene);sun.intensity=2.6;sun.position.set(2,9,-11);sun.direction=new BABYLON.Vector3(-.15,-.75,1);sun.diffuse=new BABYLON.Color3(1,.94,.84);
 const shadowGen=new BABYLON.ShadowGenerator(2048,sun);shadowGen.useBlurExponentialShadowMap=true;shadowGen.blurKernel=32;
 const lamp=new BABYLON.PointLight('lamp',new BABYLON.Vector3(5.5,3.2,2.5),scene);lamp.intensity=18;lamp.diffuse=new BABYLON.Color3(1,.78,.52);
 const pipeline=new BABYLON.DefaultRenderingPipeline('photo',true,scene,[camera]);
@@ -225,6 +225,41 @@ loadModel('trashbag',8.1,5.6,.7,.85);
 loadModel('cardboard_box_01',-7.9,5.3,.35,1.0);
 ['poster1','poster2','lampshade','lampstand','window'].forEach(n=>{const m=scene.getMeshByName(n);if(m)m.isVisible=false});
 for(let i=0;i<7;i++){const m=scene.getMeshByName('blind'+i);if(m)m.isVisible=false}
+
+
+// Room realism: window daylight, frame, curtains, contact shadow feel
+try{
+ const ssao=new BABYLON.SSAO2RenderingPipeline('ssao',scene,{ssaoRatio:.5,blurRatio:.5},[camera]);
+ ssao.radius=1.6;ssao.totalStrength=1.15;ssao.samples=12;ssao.expensiveBlur=false;
+}catch(e){console.warn('SSAO unavailable',e)}
+// window opening look on back wall: bright daylight pane + frame + sill + curtains
+const pane=box('daylightPane',4.4,2.6,.06,1.8,3.05,-6.82,mat('pane',.82,.9,1,.05));
+pane.material.emissiveColor=new BABYLON.Color3(.75,.85,1);
+box('winFrameT',4.7,.16,.14,1.8,4.42,-6.78,mat('winFrame',.94,.93,.9,.5));
+box('winFrameB',4.9,.14,.3,1.8,1.68,-6.72,mat('winSill',.94,.93,.9,.5));
+box('winFrameL',.16,2.8,.14,-.45,3.05,-6.78,mat('winFrameL',.94,.93,.9,.5));
+box('winFrameR',.16,2.8,.14,4.05,3.05,-6.78,mat('winFrameR',.94,.93,.9,.5));
+box('winMullionV',.09,2.6,.1,1.8,3.05,-6.78,mat('winMullV',.94,.93,.9,.5));
+box('winMullionH',4.4,.09,.1,1.8,3.05,-6.78,mat('winMullH',.94,.93,.9,.5));
+// curtains: wavy cloth panels either side
+function curtain(name,x){
+ const c=BABYLON.MeshBuilder.CreatePlane(name,{width:.95,height:3.1,subdivisions:24},scene);
+ const pos=c.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+ for(let i=0;i<pos.length;i+=3){pos[i+2]=Math.sin(pos[i]*14)*.09}
+ c.setVerticesData(BABYLON.VertexBuffer.PositionKind,pos);c.createNormals(true);
+ c.position.set(x,3.0,-6.6);c.material=photoMat(name+'Mat','dirty_carpet',1,2);
+ c.material.albedoColor=new BABYLON.Color3(.55,.48,.42);c.receiveShadows=true;shadowGen.addShadowCaster(c);return c;
+}
+curtain('curtainL',-.85);curtain('curtainR',4.45);
+const rod=BABYLON.MeshBuilder.CreateCylinder('curtainRod',{height:6.2,diameter:.06},scene);
+rod.rotation.z=Math.PI/2;rod.position.set(1.8,4.62,-6.6);rod.material=mat('rod',.35,.3,.26,.3,.85);
+// daylight shaft feel: soft bright patch on floor from window
+const shaft=irregularDisc('daylightPatch',2.6,mat('shaft',1,.96,.86,1));
+shaft.position.set(.8,.02,-2.6);shaft.scaling.set(1.25,1,.8);
+shaft.material.alpha=.16;shaft.material.emissiveColor=new BABYLON.Color3(.5,.46,.36);
+// wall scuffs near floor: dark thin patches
+for(let i=0;i<7;i++){const sc=irregularDisc('scuff'+i,.32,mat('scuffm'+i,.32,.29,.24,1));
+ sc.rotation.x=-Math.PI/2;sc.position.set(-7+i*2.2,.32,-6.83);sc.material.alpha=.35}
 
 hud();engine.runRenderLoop(()=>scene.render());addEventListener('resize',()=>engine.resize());
 </script></body></html>
