@@ -65,7 +65,7 @@ nav button{border-radius:14px}nav .on{color:#12232a;background:#a1ebd1}
 <div id=portraitInfo><section hidden id=fitting><small>BODY FIT</small>
 <label>Height<input type=range id=stature min=91 max=109 value=100></label>
 <label>Build<input type=range id=build min=88 max=119 value=103></label>
-<div><button id=zoomBody>Face</button><button id=walkDemo>Walk</button><button id=restore>Reset</button></div>
+<div><button id=zoomBody>Full body</button><button id=walkDemo>Walk</button><button id=restore>Reset</button></div>
 </section>
 <small>DUST BREAK</small><h2>The messy roommate</h2>Drag to rotate<button style="display:block" class=on id=returnGame>Back to game</button></div>
 <div id=options><button id=inspect>Roommate</button><button id=map>Floor plan</button><button id=pause aria-label="Pause and settings">Ⅱ</button></div>
@@ -80,6 +80,7 @@ nav button{border-radius:14px}nav .on{color:#12232a;background:#a1ebd1}
 <button><svg viewBox="0 0 32 32"><path d="M7 13h13l6 9-3 5H6l-3-5zM4 21h21M23 2v8m-4-4h8M10 6v3M8 8h4"/></svg>Sponge</button>
 </nav><button id=action>Clean</button></footer>
 <div id=win hidden><small>SHIFT COMPLETE</small><h1>Spotless!</h1><p id=stats></p><button onclick="location.reload()">Play again</button></div>
+<script src="portrait-data.js?v=1"></script>
 <script src="roommate.js?v=1"></script>
 <script>
 /*
@@ -790,7 +791,111 @@ function scoreShift(){
 }
 
 // Facial profile rings: image row, half width, front depth, rear depth, UV half-span.
+// Use Ara's continuous facial topology and expression shapes, fitted to the approved portrait.
+function digitalHead(head,assets){
+ const read=(str,Type)=>new Type(Uint8Array.from(atob(str),c=>c.charCodeAt(0)).buffer)
+ const made=[],loader=new T.TextureLoader()
+ function texture(url,flip=false){
+  let map=loader.load(url);map.flipY=flip;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return map
+ }
+ let faceMap=texture(assets.skin),eyes=texture(assets.eyes),base=texture(assets.dermis)
+ let gaze={value:new T.Vector2()}
+ let dermis=new T.MeshPhysicalMaterial({map:base,roughness:.65,specularIntensity:.35,side:T.DoubleSide})
+ dermis.onBeforeCompile=shader=>{
+  shader.uniforms.portraitMap={value:faceMap}
+  shader.vertexShader='attribute vec3 projection; varying vec3 photo;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nphoto=projection;')
+  shader.fragmentShader='uniform sampler2D portraitMap; varying vec3 photo;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+   #include <map_fragment>
+   vec3 color=texture2D(portraitMap,photo.xy).rgb;
+   float dx=abs(abs(photo.x-.5)-.177);
+   float eyeZone=(1.-smoothstep(.048,.091,dx))*(1.-smoothstep(.022,.046,abs(photo.y-.358)));
+   vec3 natural=diffuseColor.rgb*vec3(.83,.64,.59);
+   diffuseColor.rgb=mix(natural,color*vec3(1.14,1.22,1.24),photo.z*(1.-eyeZone));
+  `)
+ }
+ const landmarks=[[1.597,1252],[1.605,1210],[1.626,1100],[1.641,1001],[1.657,904],[1.676,778],[1.689,703],[1.710,559],[1.7276,450],[1.744,341],[1.765,228],[1.825,0]]
+ function row(y){
+  for(let k=1;k<landmarks.length;k++){
+   let [a,b]=landmarks[k-1],[c,d]=landmarks[k]
+   if(y<=c)return T.MathUtils.lerp(b,d,T.MathUtils.clamp((y-a)/(c-a),0,1))
+  }
+  return 0
+ }
+ for(let part of assets.parts){
+  const geom=new T.BufferGeometry(),pos=Float32Array.from(read(part.vertices,Int16Array),v=>v/60000),uv=read(part.uv,Uint16Array)
+  let project=[]
+  for(let i=0;i<pos.length;i+=3){
+   let x=-pos[i]/1.095,y=pos[i+1]/1.045+1.615,z=.047-pos[i+2]/1.055
+   let u=627+x*(6800+420*T.MathUtils.smoothstep(Math.abs(x),.038,.07))
+   let v=row(y)
+   if(z<.096&&y<1.64){
+    let taper=1-.26*(1-T.MathUtils.smoothstep(y,1.605,1.639))
+    pos[i]*=taper
+    pos[i+2]=.038+(pos[i+2]-.038)*taper
+   }
+   let blend=T.MathUtils.smoothstep(z,.075,.112)*(1-T.MathUtils.smoothstep(Math.abs(x),.064,.077))*(1-T.MathUtils.smoothstep(y,1.766,1.786))
+   blend*=T.MathUtils.smoothstep(y,1.605,1.621)
+   project.push(u/1254,v/1254,blend)
+   if(y<1.68&&z>.095)pos[i]*=1+.115*(1-T.MathUtils.smoothstep(y,1.626,1.68))
+  }
+  geom.setAttribute('position',new T.BufferAttribute(pos,3))
+  geom.setAttribute('normal',new T.BufferAttribute(read(part.normals,Int8Array),3,true))
+  geom.setAttribute('uv',new T.BufferAttribute(uv,2,true))
+  geom.setAttribute('projection',new T.Float32BufferAttribute(project,3))
+  geom.setIndex(new T.BufferAttribute(read(part.tri,Uint16Array),1))
+  geom.morphTargetsRelative=true
+  geom.morphAttributes.position=part.morphs.map(([where,how])=>{
+   let index=read(where,Uint16Array),delta=read(how,Int16Array),values=new Float32Array(pos.length)
+   index.forEach((v,i)=>{for(let k=0;k<3;k++)values[v*3+k]=delta[i*3+k]*.000001})
+   return new T.BufferAttribute(values,3)
+  })
+  let mat=part.id===0?dermis:part.id===3?new T.MeshPhysicalMaterial({map:eyes,roughness:.2,clearcoat:1,clearcoatRoughness:.075}):new T.MeshStandardMaterial({map:texture(assets.lashes),transparent:true,opacity:.76,alphaTest:.075,depthWrite:false,side:T.DoubleSide})
+  if(part.id===3){
+   mat.onBeforeCompile=shader=>{
+    shader.uniforms.gaze=gaze
+    shader.fragmentShader='uniform vec2 gaze;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      vec2 center=vMapUv.x<.5?vec2(.295,.701):vec2(.705,.299);
+      vec2 q=(vMapUv-center+gaze)*.94;
+      vec3 iris=texture2D(map,center+q).rgb;
+      iris*=mix(vec3(.14,.18,.22),vec3(.72,.66,.65),smoothstep(.10,.13,length(q)));
+      float glint=1.-smoothstep(.009,.022,length(q-vec2(-.035,-.025)));
+      diffuseColor.rgb=iris+vec3(1.6)*glint;
+    `)
+   }
+  }
+  let mesh=new T.Mesh(geom,mat);mesh.castShadow=part.id===0;head.add(mesh);made.push(mesh)
+ }
+ head.userData.blink=t=>{
+  let a=preview?studioTime:time
+  gaze.value.set(.009*Math.tanh(7*Math.sin(a*1.9))+.009*Math.sin(a*.81),.006*Math.cos(a*1.5))
+  for(let m of made){
+   m.morphTargetInfluences[0]=Math.min(1,t*1.1)
+   m.morphTargetInfluences[1]=.13+.11*Math.sin(1.3*a)
+   m.morphTargetInfluences[2]=.09+.08*Math.sin(1.63*a)
+  }
+ }
+ // Rolled wool cuff, raised ribs and softly gathered crown.
+ let lining=new T.MeshStandardMaterial({color:0x1d191a,roughness:1})
+ form(head,lining,[[.077,.076,.071,.017],[.132,.084,.093,.012],[.18,.084,.093,.01],[.206,.073,.074]],56)
+ let knit=new T.MeshStandardMaterial({map:faceMap,roughness:.96,side:T.DoubleSide})
+ knit.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+    vec2 tiled=abs(fract(vMapUv*vec2(4.,7.))*2.-1.);
+    diffuseColor.rgb*=texture2D(map,vec2(.29+.38*tiled.x,.021+.128*tiled.y)).rgb*.84;
+   `)
+ }
+ let cap=form(head,knit,[[.129,.061,.082],[.124,.081,.104],[.125,.088,.114],[.128,.097,.125],[.136,.101,.13],[.181,.101,.13],[.188,.10,.128],[.193,.095,.124],[.195,.094,.121],[.216,.094,.118],[.243,.084,.106],[.261,.066,.086],[.273,.04,.06],[.278,0,0]],160)
+ let p=cap.geometry.attributes.position
+ for(let i=0;i<p.count;i++){
+  let x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=i%161/160*pi*2
+  let rib=1+.007*Math.cos(80*a)+.018*Math.sin(8*a)*T.MathUtils.smoothstep(y,.205,.271)
+  p.setXYZ(i,x*rib*.977+.008*T.MathUtils.smoothstep(y,.2,.29),y-(.019+z*.422)*(1-T.MathUtils.smoothstep(y,.15,.25)),z*rib*(z>0?.83:1.)-.005)
+ }
+ cap.geometry.computeVertexNormals()
+}
+
 function likeness(head){
+ if(window.loftPortrait)return digitalHead(head,window.loftPortrait)
  const rings=[[120,99,107,104,400],[255,99,118,109,420],[340,99,118,109,429],[430,98,113,108,450],[530,98,119,103,431],[630,95,117,97,421],[720,93,118,87,414],[820,89,122,70,402],[910,84,117,54,389],[980,78,119,31,365],[1060,68,121,8,315],[1130,53,117,-24,245],[1195,35,106,-53,165],[1220,19,96,-69,92],[1230,0,83,-83,0]]
  const P=[],U=[],I=[],C=[],N=80
  function bell(x,y){return Math.exp(-x*x-y*y)}
@@ -886,18 +991,23 @@ function outfit(body,hands){
 }
 // Show the live actor in a separate portrait scene without advancing the shift.
 const studio=new T.Scene(),portrait=new T.PerspectiveCamera(34,1,.025,8)
-studio.background=new T.Color(0x19303a)
-studio.add(new T.HemisphereLight(0xfff3e0,0xc4bcb8,1.22))
-for(let [x,y,z,c,i] of [[2,3,-3,0xffe1c3,1.66],[-2,3,1,0xffbe82,3.2],[-2,1,-2,0xb2dfff,.59]]){
+const studioWall=document.createElement('canvas')
+studioWall.width=1024;studioWall.height=1024
+const wall=studioWall.getContext('2d'),wash=wall.createRadialGradient(390,395,18,438,427,686)
+wash.addColorStop(0,'#8a9495');wash.addColorStop(.39,'#485865');wash.addColorStop(.78,'#1c2935');wash.addColorStop(1,'#0e1820')
+wall.fillStyle=wash;wall.fillRect(0,0,1024,1024)
+studio.background=new T.CanvasTexture(studioWall);studio.background.colorSpace=T.SRGBColorSpace
+studio.add(new T.HemisphereLight(0xfff4ec,0xc4bcb8,1.13))
+for(let [x,y,z,c,i] of [[2,3,-3,0xffebdb,1.41],[-2,2,2,0xffc698,4.1],[-2,1,-2,0xbedfff,.64]]){
  let l=new T.DirectionalLight(c,i);l.position.set(x,y,z);studio.add(l)
 }
-let preview=false,turn=-.28,hold,oldPos=new V(),oldYaw=0,studioTime=0
+let preview=false,turn=-.16,hold,oldPos=new V(),oldYaw=0,studioTime=0
 function showMate(){
  preview=!preview;keys={};reset();drag=null;downTap=null;hold=null
  document.body.classList.toggle('portrait',preview)
  if(preview){
   oldPos.copy(mate.position);oldYaw=mate.rotation.y
-  cup.rotation.x=0;studio.add(mate);mate.position.set(0,0,0);turn=-.28
+  cup.rotation.x=0;studio.add(mate);mate.position.set(0,0,0);turn=-.16
  }else{
   s.add(mate);mate.position.copy(oldPos);mate.rotation.y=oldYaw
  }
@@ -920,13 +1030,18 @@ function drawPortrait(){
    portrait.position.set(0,1.34*h,-(phone?4.73:3.91)*h)
    portrait.lookAt(0,(phone?.91:.94)*h,0)
   }else{
-   portrait.position.set(0,1.74*h,phone?-1.62:-1.25)
-   portrait.lookAt(0,1.635*h,0)
+   portrait.position.set(0,1.705*h,phone?-1.34:-1.085)
+   portrait.lookAt(-.043*Math.sin(turn),1.67*h,0)
   }
   araBody.update(delta,demo?1:0,0)
+  if(!whole){
+   let point=friend.head.localToWorld(new V(0,.065,-.026))
+   portrait.position.x=point.x
+   portrait.lookAt(point.x,1.67*h,0)
+  }
  }else pose(friend,0,0,-1,false)
  friend.body.position.y=.92+.006*Math.sin(2.1*a)
- friend.head.rotation.set(.036*Math.sin(1.67*a),.08*Math.sin(1.05*a),-.038)
+ friend.head.rotation.set(.019*Math.sin(1.67*a),.065*Math.sin(1.05*a),-.018)
  friend.head.userData.blink(Math.pow(Math.max(0,Math.cos(2*a+1)),320))
  r.render(studio,portrait)
 }
@@ -951,7 +1066,7 @@ function attachBody(data){
   weights.set([a,b,1-a-b,0],4*i)
  }
  let palette=[0xb66f53,0,0,0,0,0,0,0,0x394655,0x334458,0x334458,0x2d394a,0x35475b,0x887450,0x1a1b24,0x22242b,0x1b293c,0xcfb795,0xe0bc80,0x242428,0xe6dbcb,0x171919,0xd4c9b8,0x373433]
- let rgb=new Float32Array(p.length),n=0
+ const normals=decode(data.norm,Int8Array);let rgb=new Float32Array(p.length),n=0
  data.ids.forEach((size,id)=>{
   for(let k=0;k<size;k++,n++){
    let x=Math.abs(p[3*n]),y=p[3*n+1],z=p[3*n+2],color=palette[id]
@@ -960,6 +1075,12 @@ function attachBody(data){
     color=sleeve?0xc4a885:0x1b293b
     if(sleeve&&z>.154)color=z>.173&&z<.183?0xdaba89:0x17202e
     if(!sleeve&&y<1.105)color=y<1.08?0x192637:0x9a8262
+   }
+   if(window.loftPortrait&&(id===16||id===17||id===9||id===10)){
+    let trouser=id<11
+    let f=trouser?.0045:.0033
+    let v=f*(.61*Math.sin(96*y+11*x+4*Math.sin(27*z))+.39*Math.sin(159*y+36*z))
+    for(let k=0;k<3;k++)p[3*n+k]+=v*(normals[3*n+k]/127)
    }
    let shade=id===0?1:1+.035*Math.sin(301*x+68*y)*Math.cos(175*z)
    new T.Color(color).multiplyScalar(shade).toArray(rgb,3*n)
@@ -974,6 +1095,56 @@ function attachBody(data){
  let part=new Float32Array(count),offset=0
  data.ids.forEach((size,i)=>{part.fill(i,offset,offset+size);offset+=size})
  geometry.setAttribute('part',new T.BufferAttribute(part,1))
+ if(window.loftPortrait){
+ const textile=new T.TextureLoader().load(window.loftPortrait.fabric)
+ textile.colorSpace=T.SRGBColorSpace;textile.flipY=false;textile.anisotropy=4
+ const bodyTexture=new T.TextureLoader().load(window.loftPortrait.dermis)
+ bodyTexture.flipY=false;bodyTexture.colorSpace=T.SRGBColorSpace
+ const bodyUV=new Uint16Array(count*2)
+ bodyUV.set(decode(window.loftPortrait.bodyUV,Uint16Array))
+ geometry.setAttribute('uv',new T.BufferAttribute(bodyUV,2,true))
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.bodyTexture={value:bodyTexture}
+  shader.uniforms.clothes={value:textile}
+  let decl='varying vec2 skinUV; varying vec3 rest; varying float section;\n'
+  shader.vertexShader=decl+'attribute float part;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nskinUV=uv; rest=position; section=part;')
+  shader.fragmentShader=decl+'uniform sampler2D bodyTexture;uniform sampler2D clothes;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   float x=abs(rest.x),y=rest.y,z=rest.z;
+   vec3 navy=vec3(.013,.024,.043),gold=vec3(.75,.54,.29);
+   if(section<.5){
+    float occlusion=1.-.14*smoothstep(1.54,1.61,y);
+    diffuseColor.rgb=texture2D(bodyTexture,skinUV).rgb*vec3(.83,.64,.59)*occlusion;
+   }
+   if(section>7.5&&section<13.5){
+    float mid=mix(.177,.09,smoothstep(.06,1.,y));
+    float u=clamp(.48+(x-mid)*3.55,.015,.995);
+    vec2 uv=vec2(u,.98-.966*clamp(y-.05,0.,1.));
+    vec3 denim=texture2D(clothes,vec2(.5)+.5*uv).rgb;
+    diffuseColor.rgb=mix(denim*.57,vec3(.027,.044,.068),.36)*mix(.72,1.,smoothstep(-.05,.05,z));
+   }
+   if(section>15.5&&section<17.5){
+    float seam=x-.19-.07*(y-1.4)-.095*(1.-smoothstep(1.18,1.35,y));
+    float front=smoothstep(-.01,.051,z);
+    vec2 uv=clamp(vec2(.5+rest.x*2.49,(1.559-y)*1.98),.008,.992);
+    vec3 wool=mix(texture2D(clothes,vec2(.5,0.)+uv*.5).rgb,texture2D(clothes,uv*.5).rgb,front);
+    float cuff=dot(vec3(x,y,z)-vec3(.507,1.152,.215),vec3(-.505,.482,-.716));
+    float along=.6*(x-.19)-.76*(y-1.52)+.45*z;
+    vec2 sleeve=clamp(vec2(.48+3.35*(z-.46*max(0.,x-.34))+.65*(x-.32),.04+along*1.55),.008,.992);
+    vec3 leather=texture2D(clothes,vec2(0.,.5)+.5*sleeve).rgb;
+    leather=mix(leather,vec3(dot(leather,vec3(.3,.5,.2))),.48)*1.56;
+    vec3 cloth=mix(wool*1.09,leather,smoothstep(-.002,.002,seam));
+    if(abs(seam)<.002)cloth=navy*.55;
+    if(seam>0.&&x>.36&&cuff<.092)cloth=((abs(cuff-.049)<.005||abs(cuff-.073)<.005)?gold:navy)*(.86+.14*sin(1700.*x));
+    diffuseColor.rgb=cloth;
+   }
+   if(section>14.5&&section<15.5){
+    diffuseColor.rgb*=.73+.11*sin(92.*y+4.*sin(18.*x));
+   }
+   if(section>17.5&&section<18.5)diffuseColor.rgb=vec3(.19,.14,.085);
+  `)
+ }
+ }else{
  material.onBeforeCompile=shader=>{
   let decl='varying vec3 rest; varying float section;\n'
   shader.vertexShader=decl+'attribute float part;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nrest=position; section=part;')
@@ -1003,6 +1174,7 @@ function attachBody(data){
     }
   `)
  }
+ }
  let model=new T.SkinnedMesh(geometry,material)
  model.bind(new T.Skeleton(bones.slice(2)))
  model.castShadow=model.receiveShadow=true;model.frustumCulled=false;rig.add(model)
@@ -1017,12 +1189,20 @@ function attachBody(data){
  })
  // The imported skeleton faces +Z. Dust uses -Z for forward.
  rig.rotation.y=pi
- let headPivot=group(0,-.074,-.011,bones[7]);headPivot.rotation.y=pi
+ let headPivot=group(0,-.072,-.013,bones[7]);headPivot.rotation.y=pi
  const collar=group(0,0,0,bones[6]);collar.rotation.x=-.32
+ const inner=form(collar,0x12151e,[[-.109,.089,.102],[-.068,.097,.117],[-.044,.101,.121],[-.013,.10,.11],[.002,.08,.09],[.004,.057,.069]],60)
+ let ring=inner.geometry.attributes.position
+ for(let i=0;i<ring.count;i++){
+  let z=ring.getZ(i),x=ring.getX(i)
+  ring.setY(i,ring.getY(i)-Math.max(0,z)*.61*(1-.51*Math.min(1,Math.abs(x)*9)))
+ }
+ inner.geometry.computeVertexNormals()
  for(let side of [-1,1]){
   let band=[[0,-.075,.139],[side*.062,-.03,.112],[side*.096,-.004,.054],[side*.086,.002,-.035],[0,.008,-.066]]
-  line(collar,0x182034,.022,...band)
-  line(collar,0xd7b982,.005,...band.map(([x,y,z])=>[x*1.14,y+.016,z*1.12]))
+  line(collar,0x182034,.023,...band)
+  line(collar,0x927c55,.002,...band.map(([x,y,z])=>[x*1.17,y+.019,z*1.15]))
+  line(collar,0xc5a478,.0035,...band.map(([x,y,z])=>[x*1.14,y+.016,z*1.12]))
  }
  let holder=group(0,.093,.04,bones[44])
  let jointsByName=Object.fromEntries(bones.map(b=>[b.name,b]))
@@ -1043,7 +1223,7 @@ function attachBody(data){
   friend.head.rotation.set(0,0,0);rig.updateWorldMatrix(true,true);model.skeleton.update()
  }
  mate.clear();mate.add(rig);shadow(mate,0,0,1.16,.76)
- headPivot.add(friend.head);friend.head.position.set(0,0,0);friend.head.scale.setScalar(.94)
+ headPivot.add(friend.head);friend.head.position.set(0,0,0);friend.head.scale.setScalar(1.02)
  holder.add(cup);cup.position.set(.035,0,.018);cup.scale.setScalar(.83)
  mate.scale.set(1.03,1,1.03)
  return {update,rig,model,bones}
@@ -1055,7 +1235,7 @@ if(window.DustRig){
 }
  // Arcade portrait controls change only this device's roommate.
 const fitPanel=$('fitting')
-let whole=true,demo=false
+let whole=false,demo=false
 function sizeMate(){
  const h=Number($('stature').value)/100,w=Number($('build').value)/100
  mate.scale.set(w,h,1+(w-1)*.75)
@@ -1074,5 +1254,6 @@ if(araBody){
  sizeMate()
 }
 
+if(location.hash==='#roommate')showMate()
 frame()
 </script></html>
