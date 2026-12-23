@@ -26,6 +26,8 @@ const canvas=document.getElementById('c'),engine=new BABYLON.Engine(canvas,true)
 scene.clearColor=new BABYLON.Color4(.05,.06,.08,1);
 scene.createDefaultEnvironment({createGround:false,createSkybox:false});
 scene.environmentIntensity=.42;
+engine.runRenderLoop(()=>scene.render());addEventListener('resize',()=>engine.resize());
+window.addEventListener('error',e=>{const m=document.getElementById('msg');if(m)m.textContent='Error: '+(e.message||'scene error')});
 const camera=new BABYLON.ArcRotateCamera('cam',-Math.PI/2,.92,innerWidth<innerHeight?27:20,new BABYLON.Vector3(0,.8,-1),scene);
 camera.attachControl(canvas,true);camera.lowerRadiusLimit=10;camera.upperRadiusLimit=34;camera.upperBetaLimit=1.25;camera.lowerBetaLimit=.45;camera.fov=1.0;
 new BABYLON.HemisphericLight('sky',new BABYLON.Vector3(0,1,0),scene).intensity=.55;
@@ -77,10 +79,11 @@ const kinds=['broom','mop','sponge'],messes=[];
 // deterministic pseudo-random so layout is stable
 let seed=7;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
 function irregularDisc(name,r,matl){
- const pts=[];const n=14;
- for(let i=0;i<n;i++){const a=i/n*Math.PI*2,rr=r*(.55+rnd()*.65);pts.push(new BABYLON.Vector3(Math.cos(a)*rr,0,Math.sin(a)*rr))}
- const m=BABYLON.MeshBuilder.CreatePolygon(name,{shape:pts,sideOrientation:BABYLON.Mesh.DOUBLESIDE},scene);
- m.material=matl;m.receiveShadows=true;return m;
+ const m=BABYLON.MeshBuilder.CreateDisc(name,{radius:r,tessellation:28,sideOrientation:BABYLON.Mesh.DOUBLESIDE},scene);
+ const pos=m.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+ for(let i=0;i<pos.length;i+=3){const d=Math.hypot(pos[i],pos[i+1]);if(d>.01){const f=.62+rnd()*.55;pos[i]*=f;pos[i+1]*=f}}
+ m.setVerticesData(BABYLON.VertexBuffer.PositionKind,pos);
+ m.rotation.x=Math.PI/2;m.material=matl;m.receiveShadows=true;return m;
 }
 for(let i=0;i<8;i++){
  const kind=kinds[i%3];
@@ -229,8 +232,8 @@ for(let i=0;i<7;i++){const m=scene.getMeshByName('blind'+i);if(m)m.isVisible=fal
 
 // Room realism: window daylight, frame, curtains, contact shadow feel
 try{
- const ssao=new BABYLON.SSAO2RenderingPipeline('ssao',scene,{ssaoRatio:.5,blurRatio:.5},[camera]);
- ssao.radius=1.6;ssao.totalStrength=1.15;ssao.samples=12;ssao.expensiveBlur=false;
+ const ssao=null; // SSAO2 disabled: it blacked the scene when added after the default pipeline
+ 
 }catch(e){console.warn('SSAO unavailable',e)}
 // window opening look on back wall: bright daylight pane + frame + sill + curtains
 const pane=box('daylightPane',4.4,2.6,.06,1.8,3.05,-6.82,mat('pane',.82,.9,1,.05));
@@ -259,7 +262,7 @@ shaft.position.set(.8,.02,-2.6);shaft.scaling.set(1.25,1,.8);
 shaft.material.alpha=.16;shaft.material.emissiveColor=new BABYLON.Color3(.5,.46,.36);
 // wall scuffs near floor: dark thin patches
 for(let i=0;i<7;i++){const sc=irregularDisc('scuff'+i,.32,mat('scuffm'+i,.32,.29,.24,1));
- sc.rotation.x=-Math.PI/2;sc.position.set(-7+i*2.2,.32,-6.83);sc.material.alpha=.35}
+ sc.rotation.x=0;sc.position.set(-7+i*2.2,.32,-6.83);sc.material.alpha=.35}
 
 
 // Held tools + cleaning swing (attached at character's side)
@@ -294,5 +297,5 @@ scene.onBeforeRenderObservable.add(()=>{
   else{g.rotation.x=Math.sin(t*Math.PI*3)*.55;g.position.z=.18+Math.sin(t*Math.PI)*.35}}
 });
 
-hud();engine.runRenderLoop(()=>scene.render());addEventListener('resize',()=>engine.resize());
+hud();loadMsg();
 </script></body></html>
