@@ -927,5 +927,161 @@ messes.forEach((mm,idx)=>{
  });
 })();
 
+// ---- Pass: decisive art fix, vertical-fold curtains, calmer puddles ----
+(function(){
+ // ART ORIENTATION, spelled out so this cannot silently regress:
+ //  - Babylon CreatePlane lies in XY and its front normal points +Z.
+ //  - Back wall is at z=-7 and the room/camera are at larger z, so back-wall
+ //    art uses rotation.y=0: plane normal +Z faces INTO the room/camera.
+ //  - Right wall is at x=+9 and room centre is at smaller x, so right-wall
+ //    art uses rotation.y=-PI/2: rotating +Z by -90deg about Y gives -X,
+ //    again facing INTO the room.
+ //  - Picture plane sits at local z=+0.07, in front of mat (+0.03) and in
+ //    front of frame border boxes (centred z=0, depth .08, front face +.04).
+ //    The frame is four border boxes only -- NO solid box behind the picture
+ //    that could cover it. Whole group is at z=-6.55 on the back wall, well
+ //    in front of wall front face (-6.85) and panel molding (-6.82).
+ //  - Plane is DOUBLESIDE + material.backFaceCulling=false, so even if a
+ //    viewer orbits behind it, the texture still renders.
+ //  - StandardMaterial with diffuseTexture AND emissiveTexture (emissive .8)
+ //    so the picture reads in shadow / ACES tonemapping instead of going
+ //    dark brown like the previous PBR attempt.
+ scene.meshes.forEach(m=>{
+  if(/^(sunsetArt|waveArt|flowerArt|framePicture|frameMatBorder|bigArt|poster1|poster2)/.test(m.name))m.isVisible=false;
+ });
+ function landscapeTexture(name,variant){
+  const dt=new BABYLON.DynamicTexture(name,{width:768,height:512},scene,true);
+  const c=dt.getContext(),w=768,h=512;
+  const skies=[['#1d4e89','#e86a4e','#ffd166'],['#7ec8e3','#2f8fc4','#083b66'],['#2b2d5c','#b56576','#f4a261']][variant%3];
+  const sky=c.createLinearGradient(0,0,0,h*.64);
+  sky.addColorStop(0,skies[0]);sky.addColorStop(.55,skies[1]);sky.addColorStop(1,skies[2]);
+  c.fillStyle=sky;c.fillRect(0,0,w,h);
+  c.fillStyle='#fff3c4';c.beginPath();c.arc(w*(.3+.2*variant),h*.34,54,0,7);c.fill();
+  c.fillStyle='rgba(255,255,255,.92)';
+  [[150,86],[420,62],[630,118]].forEach(cl=>{c.beginPath();c.ellipse(cl[0],cl[1],92,24,0,0,7);c.fill();});
+  c.fillStyle='#33415c';c.beginPath();c.moveTo(0,h*.64);c.lineTo(w*.3,h*.28);c.lineTo(w*.56,h*.64);c.closePath();c.fill();
+  c.fillStyle='#22223b';c.beginPath();c.moveTo(w*.36,h*.64);c.lineTo(w*.72,h*.22);c.lineTo(w,h*.64);c.closePath();c.fill();
+  c.fillStyle='#ffffff';c.beginPath();c.moveTo(w*.65,h*.32);c.lineTo(w*.72,h*.22);c.lineTo(w*.8,h*.33);c.lineTo(w*.72,h*.29);c.closePath();c.fill();
+  const lake=c.createLinearGradient(0,h*.64,0,h);
+  lake.addColorStop(0,'#f2a65a');lake.addColorStop(.4,'#2a7f9e');lake.addColorStop(1,'#123c5e');
+  c.fillStyle=lake;c.fillRect(0,h*.64,w,h*.36);
+  c.strokeStyle='rgba(255,246,200,.9)';c.lineWidth=5;
+  for(let i=0;i<16;i++){const y=h*.68+i*9,x=w*.42+((i*53)%170);c.beginPath();c.moveTo(x,y);c.lineTo(x+64,y);c.stroke();}
+  c.fillStyle='#0d2818';
+  for(let i=0;i<15;i++){const x=24+i*52,y=h*.63+((i*29)%18);
+   c.fillRect(x-3,y-18,6,20);c.beginPath();c.moveTo(x,y-78);c.lineTo(x+24,y-8);c.lineTo(x-24,y-8);c.closePath();c.fill();}
+  dt.update();dt.hasAlpha=false;
+  return dt;
+ }
+ function decisiveArt(name,x,y,z,w,h,rotY,variant){
+  const g=new BABYLON.TransformNode(name+'Group',scene);
+  g.position.set(x,y,z);g.rotation.y=rotY;
+  const frameM=mat(name+'FrameM',.16,.1,.06,.42,.15);
+  const t=.11; // frame border thickness
+  // four border boxes only, nothing solid behind the picture
+  [[0,h/2+t/2,w+2*t,t],[0,-h/2-t/2,w+2*t,t],[-w/2-t/2,0,t,h],[w/2+t/2,0,t,h]].forEach((b,i)=>{
+   const o=box(name+'Border'+i,b[2],b[3],.08,b[0],b[1],0,frameM);o.parent=g;
+  });
+  const matPlane=BABYLON.MeshBuilder.CreatePlane(name+'Mat',
+   {width:w,height:h,sideOrientation:BABYLON.Mesh.DOUBLESIDE},scene);
+  matPlane.position.z=.03;
+  const mm=new BABYLON.StandardMaterial(name+'MatM',scene);
+  mm.diffuseColor=new BABYLON.Color3(.96,.93,.85);mm.emissiveColor=new BABYLON.Color3(.35,.33,.28);
+  mm.backFaceCulling=false;matPlane.material=mm;matPlane.parent=g;
+  const pic=BABYLON.MeshBuilder.CreatePlane(name+'Pic',
+   {width:w-.22,height:h-.22,sideOrientation:BABYLON.Mesh.DOUBLESIDE},scene);
+  pic.position.z=.07; // in front of mat and frame front face (+.04)
+  const tex=landscapeTexture(name+'Tex',variant);
+  const pm=new BABYLON.StandardMaterial(name+'PicM',scene);
+  pm.diffuseTexture=tex;pm.emissiveTexture=tex;
+  pm.diffuseColor=new BABYLON.Color3(1,1,1);
+  pm.emissiveColor=new BABYLON.Color3(.82,.82,.82);
+  pm.specularColor=new BABYLON.Color3(0,0,0);
+  pm.backFaceCulling=false;
+  pic.material=pm;pic.parent=g;
+  return g;
+ }
+ decisiveArt('artBackLeft',-4.35,3.15,-6.55,2.5,1.68,0,0);   // back wall, normal +Z into room
+ decisiveArt('artBackRight',7.0,3.05,-6.55,1.9,1.35,0,2);   // back wall right, clear of window
+ decisiveArt('artRightWall',8.62,3.0,2.6,2.55,1.7,-Math.PI/2,1); // right wall, normal -X into room
+
+ // CURTAINS: vertical folds only. Fold phase depends on u (across) alone,
+ // z displacement is sine across x, vertex-colour shading is vertical bands.
+ // No horizontal weave lines in the texture, no v-based striping.
+ scene.meshes.forEach(m=>{
+  if(/^(drapeL|drapeR|drapeRod|finial|drapeRing|drapeTie|linenCurtain|curtainL|curtainR|curtainRod|tieback)/.test(m.name))m.isVisible=false;
+ });
+ const fabric2=new BABYLON.DynamicTexture('curtainFabricV',{width:512,height:512},scene,true);
+ const fc2=fabric2.getContext();
+ fc2.fillStyle='#e6d7bc';fc2.fillRect(0,0,512,512);
+ for(let x=0;x<512;x++){ // vertical threads only -- deliberately no horizontal lines
+  fc2.fillStyle=(x%4===0)?'rgba(140,116,84,.20)':'rgba(255,252,242,.14)';
+  fc2.fillRect(x,0,1,512);
+ }
+ fabric2.update();fabric2.wrapU=fabric2.wrapV=BABYLON.Texture.WRAP_ADDRESSMODE;
+ function verticalCurtain(name,cx,side){
+  const W=1.35,H=3.6;
+  const c=BABYLON.MeshBuilder.CreatePlane(name,
+   {width:W,height:H,subdivisionsX:110,subdivisionsY:26,sideOrientation:BABYLON.Mesh.DOUBLESIDE},scene);
+  const pos=c.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+  const cols=new Float32Array(pos.length/3*4);
+  const folds=7;
+  for(let i=0,j=0;i<pos.length;i+=3,j+=4){
+   const u=pos[i]/W+.5;        // 0..1 across
+   const v=pos[i+1]/H+.5;      // 1 at top, 0 at hem
+   const phase=u*folds*Math.PI*2+side*.6;
+   const fold=Math.sin(phase);
+   // gathered top: narrow at rod, opening toward hem
+   const gather=.56+.44*Math.pow(1-v,1.15);
+   pos[i]=pos[i]*gather+Math.cos(phase)*.018;      // slight bunching in x
+   pos[i]+=side*.16*Math.pow(1-v,2);               // hem sweeps outward
+   pos[i+2]=fold*(.105+.075*(1-v));                // z sine across x = vertical folds
+   // vertical band shading: depends on fold (u) only, never on v
+   const shade=.58+.42*(fold*.5+.5);
+   cols[j]=shade;cols[j+1]=shade*.95;cols[j+2]=shade*.84;cols[j+3]=1;
+  }
+  c.setVerticesData(BABYLON.VertexBuffer.PositionKind,pos);
+  c.setVerticesData(BABYLON.VertexBuffer.ColorKind,cols);
+  c.useVertexColors=true;c.createNormals(true);
+  c.position.set(cx,2.84,-6.36);
+  const m=new BABYLON.PBRMaterial(name+'Mat',scene);
+  m.albedoTexture=fabric2;m.albedoColor=new BABYLON.Color3(1,.97,.9);
+  m.roughness=.96;m.metallic=0;m.backFaceCulling=false;
+  c.material=m;c.receiveShadows=true;shadowGen.addShadowCaster(c);
+  return c;
+ }
+ verticalCurtain('curtainVL',-1.02,-1);
+ verticalCurtain('curtainVR',4.62,1);
+ const rodM2=mat('curtainRodM2',.32,.25,.18,.32,.85);
+ const rod3=BABYLON.MeshBuilder.CreateCylinder('curtainRodV',{height:7.0,diameter:.075},scene);
+ rod3.rotation.z=Math.PI/2;rod3.position.set(1.8,4.72,-6.36);rod3.material=rodM2;
+ shadowGen.addShadowCaster(rod3);
+ [-1.78,5.38].forEach((x,i)=>{
+  const fin=BABYLON.MeshBuilder.CreateSphere('curtainFinial'+i,{diameter:.24},scene);
+  fin.position.set(x,4.72,-6.36);fin.material=rodM2;shadowGen.addShadowCaster(fin);
+ });
+ [-1.02,4.62].forEach((cx,ci)=>{
+  for(let i=0;i<7;i++){ // rings span the gathered top width (W*.56)
+   const ring=BABYLON.MeshBuilder.CreateTorus('curtainRingV'+ci+'_'+i,{diameter:.15,thickness:.02},scene);
+   ring.position.set(cx-.36+i*.12,4.68,-6.36);ring.rotation.y=Math.PI/2;ring.material=rodM2;
+  }
+ });
+
+ // PUDDLES: calm water, not chrome. No gradient texture, no rings, no glint discs.
+ scene.meshes.forEach(m=>{
+  if(/^(puddleSunGlint|puddleSkyGlint)/.test(m.name)){m.isVisible=false;return;}
+  if(m.name.startsWith('smoothPuddle')||m.name.startsWith('smoothDrop')){
+   const pm=new BABYLON.PBRMaterial(m.name+'Calm',scene);
+   pm.albedoColor=new BABYLON.Color3(.10,.16,.22); // dark blue-grey
+   pm.metallic=.2;pm.roughness=.08;                // subtle highlight only
+   pm.alpha=m.name.includes('Drop')?.72:.65;
+   pm.reflectivityColor=new BABYLON.Color3(.35,.42,.5);
+   if(pm.environmentIntensity!==undefined)pm.environmentIntensity=.7;
+   pm.transparencyMode=BABYLON.Material.MATERIAL_ALPHABLEND;
+   m.material=pm;m.receiveShadows=true;
+  }
+ });
+})();
+
 hud();loadMsg();
 </script></body></html>
