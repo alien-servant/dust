@@ -1083,5 +1083,170 @@ messes.forEach((mm,idx)=>{
  });
 })();
 
+
+// ---- Pass: deep curtain folds, varied art, no blank panels, 3D messes ----
+(function(){
+ // blank panel molding outlines read as empty frames: hide them
+ scene.meshes.forEach(m=>{if(/^(panelH|panelV)/.test(m.name))m.isVisible=false;});
+
+ // VARIED ART: three different subjects, not the same landscape x3
+ function artTex(name,draw){
+  const dt=new BABYLON.DynamicTexture(name,{width:768,height:512},scene,true);
+  draw(dt.getContext(),768,512);dt.update();dt.hasAlpha=false;return dt;
+ }
+ const city=artTex('artCityTex',(c,w,h)=>{
+  const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#191938');g.addColorStop(.62,'#7b2d5b');g.addColorStop(1,'#e76f51');
+  c.fillStyle=g;c.fillRect(0,0,w,h);
+  c.fillStyle='#ffe9a8';c.beginPath();c.arc(w*.78,h*.2,42,0,7);c.fill();
+  c.fillStyle='#fff';for(let i=0;i<70;i++)c.fillRect((i*97)%w,(i*53)%(h*.45),3,3);
+  const cols=['#101426','#1b2340','#0c1020','#232c52'];
+  for(let i=0;i<11;i++){const bw=58+((i*37)%46),bh=150+((i*83)%210),x=i*72-8;
+   c.fillStyle=cols[i%4];c.fillRect(x,h-bh,bw,bh);
+   c.fillStyle='#ffd166';for(let y=h-bh+16;y<h-18;y+=24)for(let x2=x+9;x2<x+bw-12;x2+=18)
+    if((x2+y+i)%3)c.fillRect(x2,y,8,11);}
+  c.fillStyle='#080a18';c.fillRect(0,h-24,w,24);
+ });
+ const boat=artTex('artBoatTex',(c,w,h)=>{
+  const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#aee3f5');g.addColorStop(.48,'#e8f7ff');g.addColorStop(.5,'#177e9e');g.addColorStop(1,'#073b5c');
+  c.fillStyle=g;c.fillRect(0,0,w,h);
+  c.fillStyle='#ffdf6b';c.beginPath();c.arc(w*.16,h*.16,46,0,7);c.fill();
+  c.fillStyle='rgba(255,255,255,.95)';
+  [[520,82],[650,128],[250,66]].forEach(cl=>{c.beginPath();c.ellipse(cl[0],cl[1],86,22,0,0,7);c.fill();});
+  // sailboat centre
+  c.fillStyle='#ffffff';c.beginPath();c.moveTo(w*.5,h*.14);c.lineTo(w*.5,h*.58);c.lineTo(w*.68,h*.58);c.closePath();c.fill();
+  c.fillStyle='#f4a261';c.beginPath();c.moveTo(w*.47,h*.22);c.lineTo(w*.47,h*.58);c.lineTo(w*.33,h*.58);c.closePath();c.fill();
+  c.fillStyle='#6b3410';c.beginPath();c.moveTo(w*.3,h*.6);c.lineTo(w*.72,h*.6);c.lineTo(w*.65,h*.7);c.lineTo(w*.37,h*.7);c.closePath();c.fill();
+  c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=5;
+  for(let i=0;i<22;i++){const y=h*.74+(i%6)*18,x=(i*113)%w;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+28,y-9,x+58,y);c.stroke();}
+ });
+ const vase=artTex('artVaseTex',(c,w,h)=>{
+  const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#f7ead7');g.addColorStop(1,'#d9b48f');
+  c.fillStyle=g;c.fillRect(0,0,w,h);
+  c.fillStyle='#8a5a3b';c.fillRect(0,h*.82,w,h*.18);
+  c.strokeStyle='#2d6a4f';c.lineWidth=9;
+  [[.5,.3],[.36,.36],[.64,.34],[.43,.2],[.58,.18]].forEach(pt=>{
+   c.beginPath();c.moveTo(w*.5,h*.68);c.quadraticCurveTo(w*(pt[0]+.5)/2,h*.5,w*pt[0],h*pt[1]);c.stroke();});
+  const petals=['#e63946','#f77f00','#fcbf49','#d6287a','#ffffff'];
+  [[.5,.28],[.34,.35],[.66,.32],[.42,.17],[.59,.15]].forEach((pt,i)=>{
+   for(let k=0;k<8;k++){const a=k*Math.PI/4;
+    c.fillStyle=petals[i];c.beginPath();
+    c.ellipse(w*pt[0]+Math.cos(a)*34,h*pt[1]+Math.sin(a)*34,30,17,a,0,7);c.fill();}
+   c.fillStyle='#6b3410';c.beginPath();c.arc(w*pt[0],h*pt[1],17,0,7);c.fill();});
+  c.fillStyle='#14506e';c.beginPath();
+  c.moveTo(w*.43,h*.64);c.lineTo(w*.57,h*.64);c.quadraticCurveTo(w*.64,h*.8,w*.58,h*.94);
+  c.lineTo(w*.42,h*.94);c.quadraticCurveTo(w*.36,h*.8,w*.43,h*.64);c.fill();
+  c.fillStyle='rgba(255,255,255,.55)';c.fillRect(w*.46,h*.7,14,h*.18);
+ });
+ [['artBackLeftPic',city],['artRightWallPic',boat],['artBackRightPic',vase]].forEach(([n,tex])=>{
+  const pic=scene.getMeshByName(n);if(!pic)return;
+  pic.material.diffuseTexture=tex;pic.material.emissiveTexture=tex;
+ });
+
+ // CURTAINS: deep geometry folds that read from the front camera.
+ // Amplitude ~0.34-0.44 in z (was ~0.18), strong alternating vertical
+ // vertex-colour bands (dark trough 0.30 -> bright ridge 1.12).
+ scene.meshes.forEach(m=>{if(/^(curtainVL|curtainVR|curtainRodV|curtainFinial|curtainRingV)/.test(m.name))m.isVisible=false;});
+ function deepCurtain(name,cx,side){
+  const W=1.55,H=3.62,folds=6;
+  const c=BABYLON.MeshBuilder.CreatePlane(name,
+   {width:W,height:H,subdivisionsX:180,subdivisionsY:30,sideOrientation:BABYLON.Mesh.DOUBLESIDE},scene);
+  const pos=c.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+  const cols=new Float32Array(pos.length/3*4);
+  for(let i=0,j=0;i<pos.length;i+=3,j+=4){
+   const u=pos[i]/W+.5, v=pos[i+1]/H+.5;
+   const phase=u*folds*Math.PI*2+side*.7;
+   const fold=Math.sin(phase);
+   const gather=.52+.48*Math.pow(1-v,1.1);
+   pos[i]=pos[i]*gather+Math.cos(phase)*.065;   // bunching: cloth gathers into troughs
+   pos[i]+=side*.18*Math.pow(1-v,2);
+   pos[i+2]=fold*(.34+.10*(1-v));               // deep z folds, deeper at hem
+   const ridge=fold*.5+.5;
+   const shade=.30+.82*Math.pow(ridge,1.35);    // strong light/dark vertical bands
+   cols[j]=shade;cols[j+1]=shade*.93;cols[j+2]=shade*.78;cols[j+3]=1;
+  }
+  c.setVerticesData(BABYLON.VertexBuffer.PositionKind,pos);
+  c.setVerticesData(BABYLON.VertexBuffer.ColorKind,cols);
+  c.useVertexColors=true;c.createNormals(true);
+  c.position.set(cx,2.84,-6.22);
+  const m=new BABYLON.PBRMaterial(name+'Mat',scene);
+  m.albedoColor=new BABYLON.Color3(.93,.84,.68);
+  m.roughness=.97;m.metallic=0;m.backFaceCulling=false;
+  c.material=m;c.receiveShadows=true;shadowGen.addShadowCaster(c);
+  return c;
+ }
+ deepCurtain('curtainDeepL',-1.05,-1);
+ deepCurtain('curtainDeepR',4.65,1);
+ const rodM3=mat('curtainRodM3',.3,.23,.16,.3,.85);
+ const rod4=BABYLON.MeshBuilder.CreateCylinder('curtainRodDeep',{height:7.1,diameter:.08},scene);
+ rod4.rotation.z=Math.PI/2;rod4.position.set(1.8,4.74,-6.22);rod4.material=rodM3;
+ shadowGen.addShadowCaster(rod4);
+ [-1.82,5.42].forEach((x,i)=>{
+  const fin=BABYLON.MeshBuilder.CreateSphere('curtainFinialDeep'+i,{diameter:.26},scene);
+  fin.position.set(x,4.74,-6.22);fin.material=rodM3;shadowGen.addShadowCaster(fin);
+ });
+
+ // MESSES 3D: crumb piles with height, speckled raised grime, wet puddle edges
+ messes.forEach((mm,idx)=>{
+  if(mm.kind==='broom'){
+   // low mound under crumbs so the pile has real height/silhouette
+   const mound=BABYLON.MeshBuilder.CreateSphere('crumbMound'+idx,{diameter:1.15,segments:20},scene);
+   mound.scaling.set(1,.16,.82);mound.position.y=.015;
+   mound.material=mat('crumbMoundM'+idx,.48,.35,.18,1);
+   mound.parent=mm.mesh;mound.receiveShadows=true;
+   for(let j=0;j<80;j++){
+    const a=rnd()*Math.PI*2,rr=Math.pow(rnd(),.55)*.58;
+    const size=.035+rnd()*.075;
+    const c=BABYLON.MeshBuilder.CreatePolyhedron('crumb3d'+idx+'_'+j,{type:Math.floor(rnd()*4),size:size},scene);
+    // stacked: higher near pile centre
+    c.position.set(Math.cos(a)*rr,.03+(1-rr/.62)*.11*rnd()+size*.3,Math.sin(a)*rr*.85);
+    c.rotation.set(rnd()*3,rnd()*3,rnd()*3);c.scaling.y=.65+rnd()*.5;
+    c.material=mat('crumb3dm'+idx+'_'+j,.5+rnd()*.42,.34+rnd()*.28,.13+rnd()*.18,.98);
+    c.parent=mm.mesh;c.receiveShadows=true;shadowGen.addShadowCaster(c);
+   }
+  }else if(mm.kind==='sponge'){
+   // raised speckled grime: many dark/light grit bits above the flat patch
+   for(let j=0;j<110;j++){
+    const a=rnd()*Math.PI*2,rr=Math.pow(rnd(),.7)*.66;
+    const sp=BABYLON.MeshBuilder.CreatePolyhedron('grime3d'+idx+'_'+j,{type:1,size:.018+rnd()*.04},scene);
+    sp.position.set(Math.cos(a)*rr,.025+rnd()*.045,Math.sin(a)*rr);
+    sp.rotation.set(rnd()*3,rnd()*3,rnd()*3);sp.scaling.y=.55;
+    const dark=rnd()<.72;
+    sp.material=dark?mat('grime3dm'+idx+'_'+j,.05+rnd()*.1,.045+rnd()*.08,.03,1)
+                    :mat('grime3dl'+idx+'_'+j,.42+rnd()*.25,.38+rnd()*.2,.28,1);
+    sp.parent=mm.mesh;sp.receiveShadows=true;
+   }
+   // crusty raised centre clumps
+   for(let j=0;j<14;j++){
+    const cl=BABYLON.MeshBuilder.CreatePolyhedron('grimeClump'+idx+'_'+j,{type:2,size:.05+rnd()*.06},scene);
+    const a=rnd()*Math.PI*2,rr=rnd()*.42;
+    cl.position.set(Math.cos(a)*rr,.045,Math.sin(a)*rr);
+    cl.scaling.y=.5;cl.rotation.y=rnd()*3;
+    cl.material=mat('grimeClumpM'+idx+'_'+j,.1,.09,.06,1);
+    cl.parent=mm.mesh;cl.receiveShadows=true;shadowGen.addShadowCaster(cl);
+   }
+  }else if(mm.kind==='mop'){
+   // wet darkened floor edge around each puddle, under the calm water
+   [[0,0,.98],[.58,.34,.46]].forEach((b,bi)=>{
+    const wet=BABYLON.MeshBuilder.CreateDisc('wetEdge'+idx+'_'+bi,
+     {radius:b[2],tessellation:64,sideOrientation:BABYLON.Mesh.DOUBLESIDE},scene);
+    const pos=wet.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+    for(let i=0;i<pos.length;i+=3){
+     const d=Math.hypot(pos[i],pos[i+1]);
+     if(d>.01){const a=Math.atan2(pos[i+1],pos[i]);
+      const f=1+.17*Math.sin(a*3+idx+bi)+.09*Math.sin(a*5+idx*2)+.05*Math.sin(a*9+bi);
+      pos[i]*=f;pos[i+1]*=f;}
+    }
+    wet.setVerticesData(BABYLON.VertexBuffer.PositionKind,pos);wet.createNormals(true);
+    wet.rotation.x=Math.PI/2;wet.position.set(b[0],.007,b[1]);
+    const wm=new BABYLON.PBRMaterial('wetEdgeM'+idx+'_'+bi,scene);
+    wm.albedoColor=new BABYLON.Color3(.16,.13,.09); // darkened wet floor
+    wm.roughness=.32;wm.metallic=0;wm.alpha=.52;
+    wm.transparencyMode=BABYLON.Material.MATERIAL_ALPHABLEND;
+    wet.material=wm;wet.receiveShadows=true;wet.parent=mm.mesh;
+   });
+  }
+ });
+})();
+
 hud();loadMsg();
 </script></body></html>
