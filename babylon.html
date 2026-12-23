@@ -23,12 +23,12 @@ button.on{background:#f59e0b;color:#111}
 <div id="bar"><button data-tool="broom" class="on">Broom</button><button data-tool="mop">Mop</button><button data-tool="sponge">Sponge</button><button id="clean">Clean</button></div>
 <script>
 const canvas=document.getElementById('c'),engine=new BABYLON.Engine(canvas,true),scene=new BABYLON.Scene(engine);
-scene.clearColor=new BABYLON.Color4(.05,.06,.08,1);
+scene.clearColor=new BABYLON.Color4(.62,.72,.82,1);scene.fogMode=BABYLON.Scene.FOGMODE_EXP2;scene.fogDensity=.006;scene.fogColor=new BABYLON.Color3(.62,.72,.82);
 scene.createDefaultEnvironment({createGround:false,createSkybox:false});
 scene.environmentIntensity=.42;
 engine.runRenderLoop(()=>scene.render());addEventListener('resize',()=>engine.resize());
 window.addEventListener('error',e=>{const m=document.getElementById('msg');if(m)m.textContent='Error: '+(e.message||'scene error')});
-const camera=new BABYLON.ArcRotateCamera('cam',-Math.PI/2,.92,innerWidth<innerHeight?27:20,new BABYLON.Vector3(0,.8,-1),scene);
+const camera=new BABYLON.ArcRotateCamera('cam',Math.PI/2,.98,innerWidth<innerHeight?20:16.5,new BABYLON.Vector3(0,1,-.6),scene);
 camera.attachControl(canvas,true);camera.lowerRadiusLimit=10;camera.upperRadiusLimit=34;camera.upperBetaLimit=1.25;camera.lowerBetaLimit=.45;camera.fov=1.0;
 new BABYLON.HemisphericLight('sky',new BABYLON.Vector3(0,1,0),scene).intensity=.55;
 const sun=new BABYLON.DirectionalLight('sun',new BABYLON.Vector3(-.45,-1,.35),scene);sun.intensity=2.6;sun.position.set(2,9,-11);sun.direction=new BABYLON.Vector3(-.15,-.75,1);sun.diffuse=new BABYLON.Color3(1,.94,.84);
@@ -42,6 +42,7 @@ pipeline.imageProcessing.exposure=1.18;pipeline.imageProcessing.contrast=1.12;
 pipeline.imageProcessing.vignetteEnabled=true;pipeline.imageProcessing.vignetteWeight=1.4;
 function mat(n,r,g,b,rough=.82,metal=0){const m=new BABYLON.PBRMaterial(n,scene);m.albedoColor=new BABYLON.Color3(r,g,b);m.roughness=rough;m.metallic=metal;return m}
 function box(n,w,h,d,x,y,z,m){const o=BABYLON.MeshBuilder.CreateBox(n,{width:w,height:h,depth:d},scene);o.position.set(x,y,z);o.material=m;o.receiveShadows=true;shadowGen.addShadowCaster(o);return o}
+const yard=BABYLON.MeshBuilder.CreateGround('yard',{width:90,height:90},scene);yard.position.y=-.04;yard.material=mat('yardm',.32,.42,.26,.95);yard.receiveShadows=true;
 const floor=BABYLON.MeshBuilder.CreateGround('floor',{width:18,height:14},scene);floor.material=mat('floor',.45,.34,.24);
 box('rug',7,.06,5,0,.03,0,mat('rug',.55,.16,.22));
 box('backwall',18,5,.3,0,2.5,-7,mat('wall',.75,.72,.66));
@@ -147,7 +148,7 @@ let x=joy.x+(keys.d?1:0)-(keys.a?1:0),z=joy.y+(keys.s?1:0)-(keys.w?1:0);const l=
 player.position.x=Math.max(-8.2,Math.min(8.2,player.position.x+x*sp));
 player.position.z=Math.max(-6.2,Math.min(6.2,player.position.z+z*sp));
 if(x||z)player.rotation.y=Math.atan2(x,z);if(window.__setWalk)window.__setWalk(!!(x||z));
-camera.target.set(player.position.x*.25,.8,player.position.z*.25-1.2);
+camera.target.set(player.position.x*.22,1,player.position.z*.22-.8);
 });
 
 
@@ -180,13 +181,8 @@ msg.textContent='Loading real scanned furniture…';
 let loadedCount=0,failedNames=[],totalModels=16;
 function loadMsg(){msg.textContent='Real assets loaded '+loadedCount+'/'+totalModels+(failedNames.length?' · failed: '+failedNames.join(', '):' — walk to a mess.')}
 async function loadModel(name,x,z,rotY,targetW,yOff=0){
- const root='https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/'+name+'/';
  try{
-  const gltf=await (await fetch(root+name+'_1k.gltf')).json();
-  (gltf.buffers||[]).forEach(b=>{if(b.uri&&!b.uri.startsWith('http')&&!b.uri.startsWith('data:'))b.uri=root+b.uri});
-  (gltf.images||[]).forEach(im=>{if(im.uri&&im.uri.startsWith('textures/'))im.uri='https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/'+name+'/'+im.uri.slice(9)});
-  const blobUrl=URL.createObjectURL(new Blob([JSON.stringify(gltf)],{type:'model/gltf+json'}));
-  const r=await BABYLON.SceneLoader.ImportMeshAsync('',blobUrl,undefined,scene,undefined,'.gltf');
+  const r=await BABYLON.SceneLoader.ImportMeshAsync('','assets/',name+'.gltf',scene);
   const rootNode=new BABYLON.TransformNode(name+'Root',scene);
   r.meshes.forEach(m=>{if(m.parent===null)m.parent=rootNode;m.receiveShadows=true;shadowGen.addShadowCaster(m)});
   const bb=rootNode.getHierarchyBoundingVectors();const size=bb.max.subtract(bb.min);
@@ -199,7 +195,7 @@ loadModel('sofa_03',-3.8,-5.1,0,4.6);
 loadModel('modern_coffee_table_01',-3.8,-3.1,0,2.3);
 loadModel('modern_arm_chair_01',.6,-4.9,-.5,1.25);
 loadModel('wooden_bookshelf_worn',5.2,-6.1,0,2.6);
-loadModel('potted_plant_01',7.7,-5.6,0,1.1);
+loadModel('potted_plant_04',7.7,-5.6,0,1.1);
 loadModel('metal_trash_can',7.8,4.6,0,.75);
 loadModel('plastic_broom',6.6,5.4,.6,.55);
 
@@ -217,9 +213,9 @@ BABYLON.SceneLoader.ImportMeshAsync('','https://assets.babylonjs.com/meshes/','X
  window.__setWalk=moving=>{if(walkAnim&&idleAnim){if(moving&&!walkAnim.isPlaying){idleAnim.stop();walkAnim.start(true)}if(!moving&&!idleAnim.isPlaying){walkAnim.stop();idleAnim.start(true)}}};
  loadMsg();
 }).catch(e=>{msg.textContent='Character failed to load.'});
-loadModel('television_02',-7.9,-1.5,Math.PI/2,1.7);
-loadModel('wall_clock',2.2,-6.75,0,.65);
-loadModel('hanging_picture_frame_01',-6.8,-6.75,0,1.0);
+loadModel('television_02',-8.2,-1.5,Math.PI/2,1.7,.55);
+loadModel('wall_clock',-4.6,-6.78,0,.65,2.9);
+loadModel('hanging_picture_frame_01',6.9,-6.78,0,1.0,2.0);
 loadModel('desk_lamp_arm_01',5.6,2.4,-.6,.8);
 loadModel('industrial_storage_cart',7.4,3.2,-.4,1.5);
 loadModel('all_purpose_cleaner',6.7,2.5,.4,.28);
@@ -267,7 +263,7 @@ for(let i=0;i<7;i++){const sc=irregularDisc('scuff'+i,.32,mat('scuffm'+i,.32,.29
 
 // Held tools + cleaning swing (attached at character's side)
 const held={};
-function heldGroup(name){const g=new BABYLON.TransformNode(name,scene);g.parent=player;g.position.set(.48,.95,.18);g.rotation.z=.42;held[name]=g;return g}
+function heldGroup(name){const g=new BABYLON.TransformNode(name,scene);g.parent=player;g.position.set(.36,1.02,.22);g.rotation.z=.3;held[name]=g;return g}
 (function(){
  const g=heldGroup('broom');
  const stick=BABYLON.MeshBuilder.CreateCylinder('heldBroomStick',{height:1.55,diameter:.045},scene);
