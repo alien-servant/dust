@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Dust Break — Babylon</title>
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:system-ui,sans-serif;color:#fff}
+#c{width:100%;height:100%;display:block;touch-action:none}
+#hud{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;pointer-events:none;text-shadow:0 2px 8px #000}
+#bar{position:fixed;left:10px;right:10px;bottom:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+button{font-size:17px;padding:12px 16px;border-radius:999px;border:2px solid #fff3;background:#000a;color:#fff}
+button.on{background:#f59e0b;color:#111}
+#clean{background:#22c55e;color:#062b12;font-weight:700}
+#msg{position:fixed;bottom:76px;left:0;right:0;text-align:center;text-shadow:0 2px 8px #000}
+#stick{position:fixed;left:18px;bottom:86px;width:96px;height:96px;border-radius:50%;background:#fff2;border:2px solid #fff5}
+#nub{position:absolute;left:33px;top:33px;width:30px;height:30px;border-radius:50%;background:#fff}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><b>DUST BREAK · BABYLON</b><span id="score"></span></div>
+<div id="msg">Walk to a mess. Broom=crumbs · Mop=spills · Sponge=grime</div>
+<div id="stick"><div id="nub"></div></div>
+<div id="bar"><button data-tool="broom" class="on">Broom</button><button data-tool="mop">Mop</button><button data-tool="sponge">Sponge</button><button id="clean">Clean</button></div>
+<script>
+const canvas=document.getElementById('c'),engine=new BABYLON.Engine(canvas,true),scene=new BABYLON.Scene(engine);
+scene.clearColor=new BABYLON.Color4(.08,.09,.13,1);
+const camera=new BABYLON.ArcRotateCamera('cam',-Math.PI/2,1.05,17,new BABYLON.Vector3(0,1,0),scene);
+camera.attachControl(canvas,true);camera.lowerRadiusLimit=8;camera.upperRadiusLimit=24;camera.upperBetaLimit=1.35;
+new BABYLON.HemisphericLight('sky',new BABYLON.Vector3(0,1,0),scene).intensity=.95;
+const sun=new BABYLON.DirectionalLight('sun',new BABYLON.Vector3(-.5,-1,.4),scene);sun.intensity=.8;
+function mat(n,r,g,b){const m=new BABYLON.StandardMaterial(n,scene);m.diffuseColor=new BABYLON.Color3(r,g,b);return m}
+function box(n,w,h,d,x,y,z,m){const o=BABYLON.MeshBuilder.CreateBox(n,{width:w,height:h,depth:d},scene);o.position.set(x,y,z);o.material=m;return o}
+const floor=BABYLON.MeshBuilder.CreateGround('floor',{width:18,height:14},scene);floor.material=mat('floor',.45,.34,.24);
+box('rug',7,.06,5,0,.03,0,mat('rug',.55,.16,.22));
+box('backwall',18,5,.3,0,2.5,-7,mat('wall',.75,.72,.66));
+box('leftwall',.3,5,14,-9,2.5,0,mat('wall2',.68,.66,.62));
+box('rightwall',.3,5,14,9,2.5,0,mat('wall3',.68,.66,.62));
+box('sofa',4.6,1,1.5,-3.8,.7,-5.2,mat('sofa',.16,.35,.55));
+box('sofaback',4.6,1.5,.4,-3.8,1.35,-5.9,mat('sofaback',.12,.28,.46));
+box('table',2.4,.18,1.2,-3.8,.55,-3.4,mat('wood',.35,.22,.12));
+box('bookcase',3,3.4,.5,4.8,1.7,-6.5,mat('shelf',.3,.19,.1));
+for(let i=0;i<12;i++)box('book'+i,.22,.8,.3,3.7+(i%6)*.42,.8+Math.floor(i/6)*1.1,-6.2,mat('book'+i,Math.random(),Math.random()*.7,Math.random()));
+box('arcade',1.3,2.4,1,7.6,1.2,-4.5,mat('arcade',.45,.12,.6));
+box('screen',1,.9,.08,7.6,1.65,-3.95,mat('screen',.1,.8,.9));
+box('vending',1.4,2.6,1,-7.8,1.3,-4.8,mat('vend',.75,.15,.15));
+box('cart',1.5,1.1,.9,6.8,.65,4.8,mat('cart',.9,.65,.1));
+const player=new BABYLON.TransformNode('player',scene);player.position.set(0,0,3.5);
+const body=BABYLON.MeshBuilder.CreateCapsule('body',{radius:.38,height:1.5},scene);body.position.y=.95;body.material=mat('body',.95,.55,.15);body.parent=player;
+const head=BABYLON.MeshBuilder.CreateSphere('head',{diameter:.72},scene);head.position.y=1.95;head.material=mat('skin',.95,.72,.52);head.parent=player;
+const broom=BABYLON.MeshBuilder.CreateCylinder('broom',{height:1.7,diameter:.09},scene);broom.position.set(.55,1,0);broom.rotation.z=.5;broom.material=mat('stick',.5,.32,.14);broom.parent=player;
+const kinds=[['broom',.85,.65,.25],['mop',.15,.45,.95],['sponge',.25,.35,.2]],messes=[];
+for(let i=0;i<8;i++){const k=kinds[i%3],m=BABYLON.MeshBuilder.CreateDisc('mess'+i,{radius:.55+Math.random()*.35},scene);
+m.rotation.x=Math.PI/2;m.position.set(-6.5+Math.random()*13,.06,-4.5+Math.random()*9);
+m.material=mat('messmat'+i,k[1],k[2],k[3]);m.material.emissiveColor=new BABYLON.Color3(k[1]*.35,k[2]*.35,k[3]*.35);
+messes.push({mesh:m,kind:k[0],done:false})}
+let tool='broom',stamina=12,left=8;
+const score=document.getElementById('score'),msg=document.getElementById('msg');
+function hud(){score.textContent='Messes '+left+' · Stamina '+stamina}
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('on',x===b));msg.textContent='Tool: '+tool});
+document.getElementById('clean').onclick=clean;
+function clean(){let best=null,bd=2.2;
+for(const m of messes){if(m.done)continue;const d=BABYLON.Vector3.Distance(player.position,m.mesh.position);if(d<bd){bd=d;best=m}}
+if(!best){msg.textContent='Walk closer to a mess.';return}
+if(best.kind!==tool){msg.textContent='Wrong tool — this needs '+best.kind+'.';return}
+if(stamina<=0){msg.textContent='Rested. Stamina back.';stamina=12;hud();return}
+best.done=true;best.mesh.dispose();left--;stamina--;hud();msg.textContent=left?'Clean! '+left+' messes left.':'Room clean. You win!'}
+const keys={};let joy={x:0,y:0};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')clean();
+if(e.key==='1')document.querySelector('[data-tool=broom]').click();
+if(e.key==='2')document.querySelector('[data-tool=mop]').click();
+if(e.key==='3')document.querySelector('[data-tool=sponge]').click()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const stick=document.getElementById('stick'),nub=document.getElementById('nub');
+function setJoy(e){const r=stick.getBoundingClientRect();let x=(e.clientX-r.left-48)/40,y=(e.clientY-r.top-48)/40;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}joy={x,y};nub.style.left=(33+x*30)+'px';nub.style.top=(33+y*30)+'px'}
+stick.addEventListener('pointerdown',e=>{stick.setPointerCapture(e.pointerId);setJoy(e)});
+stick.addEventListener('pointermove',e=>{if(e.buttons)setJoy(e)});
+stick.addEventListener('pointerup',()=>{joy={x:0,y:0};nub.style.left='33px';nub.style.top='33px'});
+scene.onBeforeRenderObservable.add(()=>{const dt=Math.min(engine.getDeltaTime()/1000,.05),sp=4.2*dt;
+let x=joy.x+(keys.d?1:0)-(keys.a?1:0),z=joy.y+(keys.s?1:0)-(keys.w?1:0);const l=Math.hypot(x,z);if(l>1){x/=l;z/=l}
+player.position.x=Math.max(-8.2,Math.min(8.2,player.position.x+x*sp));
+player.position.z=Math.max(-6.2,Math.min(6.2,player.position.z+z*sp));
+if(x||z)player.rotation.y=Math.atan2(x,z);
+camera.target.copyFrom(player.position);camera.target.y=1;
+const t=performance.now()/300;messes.forEach((m,i)=>{if(!m.done)m.mesh.scaling.setAll(1+Math.sin(t+i)*.08)})});
+hud();engine.runRenderLoop(()=>scene.render());addEventListener('resize',()=>engine.resize());
+</script></body></html>
