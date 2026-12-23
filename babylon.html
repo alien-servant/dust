@@ -73,11 +73,50 @@ const player=new BABYLON.TransformNode('player',scene);player.position.set(0,0,3
 const body=BABYLON.MeshBuilder.CreateCapsule('body',{radius:.38,height:1.5},scene);body.position.y=.95;body.material=mat('body',.95,.55,.15);body.parent=player;
 const head=BABYLON.MeshBuilder.CreateSphere('head',{diameter:.72},scene);head.position.y=1.95;head.material=mat('skin',.95,.72,.52);head.parent=player;
 const broom=BABYLON.MeshBuilder.CreateCylinder('broom',{height:1.7,diameter:.09},scene);broom.position.set(.55,1,0);broom.rotation.z=.5;broom.material=mat('stick',.5,.32,.14);broom.parent=player;
-const kinds=[['broom',.85,.65,.25],['mop',.15,.45,.95],['sponge',.25,.35,.2]],messes=[];
-for(let i=0;i<8;i++){const k=kinds[i%3],m=BABYLON.MeshBuilder.CreateDisc('mess'+i,{radius:.55+Math.random()*.35,tessellation:48},scene);
-m.rotation.x=Math.PI/2;m.position.set(-6.5+Math.random()*13,.06,-4.5+Math.random()*9);
-m.material=mat('messmat'+i,k[1],k[2],k[3],k[0]==='mop'?.05:.95);if(k[0]==='mop'){m.material.metallic=.1}
-messes.push({mesh:m,kind:k[0],done:false})}
+const kinds=['broom','mop','sponge'],messes=[];
+// deterministic pseudo-random so layout is stable
+let seed=7;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
+function irregularDisc(name,r,matl){
+ const pts=[];const n=14;
+ for(let i=0;i<n;i++){const a=i/n*Math.PI*2,rr=r*(.55+rnd()*.65);pts.push(new BABYLON.Vector3(Math.cos(a)*rr,0,Math.sin(a)*rr))}
+ const m=BABYLON.MeshBuilder.CreatePolygon(name,{shape:pts,sideOrientation:BABYLON.Mesh.DOUBLESIDE},scene);
+ m.material=matl;m.receiveShadows=true;return m;
+}
+for(let i=0;i<8;i++){
+ const kind=kinds[i%3];
+ const g=new BABYLON.TransformNode('mess'+i,scene);
+ g.position.set(-6.5+rnd()*13,.05,-4.5+rnd()*9);
+ if(kind==='broom'){
+  // crumb cluster: many tiny irregular bits, tan/brown, rough
+  for(let j=0;j<46;j++){
+   const c=BABYLON.MeshBuilder.CreatePolyhedron('crumb'+i+'_'+j,{type:Math.floor(rnd()*4),size:.025+rnd()*.05},scene);
+   const a=rnd()*Math.PI*2,rr=Math.pow(rnd(),.6)*.62;
+   c.position.set(Math.cos(a)*rr,.025,Math.sin(a)*rr);
+   c.rotation.set(rnd()*3,rnd()*3,rnd()*3);c.scaling.y=.55;
+   c.material=mat('crumbm'+i+'_'+j,.55+rnd()*.35,.38+rnd()*.25,.16+rnd()*.15,.98);
+   c.parent=g;c.receiveShadows=true;
+  }
+ }else if(kind==='mop'){
+  // glossy spill: irregular, very smooth, reflects room light
+  const spill=irregularDisc('spill'+i,.72,mat('spillm'+i,.16,.28,.42,.04,.05));
+  spill.position.y=.012;spill.parent=g;
+  const spill2=irregularDisc('spillb'+i,.34,mat('spillm2_'+i,.2,.34,.5,.03,.05));
+  spill2.position.set(.55,.014,.3);spill2.parent=g;
+  for(let j=0;j<9;j++){const d=BABYLON.MeshBuilder.CreateSphere('drop'+i+'_'+j,{diameter:.05+rnd()*.07},scene);
+   d.scaling.y=.28;d.position.set((rnd()-.5)*1.7,.02,(rnd()-.5)*1.4);
+   d.material=mat('dropm'+i+'_'+j,.25,.42,.6,.03,.05);d.parent=g}
+ }else{
+  // grime: dark rough patch with speckles
+  const gr=irregularDisc('grime'+i,.68,mat('grimem'+i,.13,.12,.09,1));
+  gr.position.y=.01;gr.parent=g;
+  const gr2=irregularDisc('grimeb'+i,.4,mat('grimem2_'+i,.2,.18,.12,1));
+  gr2.position.set(.3,.013,-.25);gr2.parent=g;
+  for(let j=0;j<26;j++){const sp=BABYLON.MeshBuilder.CreatePolyhedron('speck'+i+'_'+j,{type:1,size:.02+rnd()*.035},scene);
+   const a=rnd()*Math.PI*2,rr=rnd()*.65;sp.position.set(Math.cos(a)*rr,.02,Math.sin(a)*rr);
+   sp.material=mat('speckm'+i+'_'+j,.08+rnd()*.14,.07+rnd()*.1,.05,1);sp.parent=g}
+ }
+ messes.push({mesh:g,kind:kind,done:false});
+}
 let tool='broom',stamina=12,left=8;
 const score=document.getElementById('score'),msg=document.getElementById('msg');
 function hud(){score.textContent='Messes '+left+' · Stamina '+stamina}
@@ -106,7 +145,7 @@ player.position.x=Math.max(-8.2,Math.min(8.2,player.position.x+x*sp));
 player.position.z=Math.max(-6.2,Math.min(6.2,player.position.z+z*sp));
 if(x||z)player.rotation.y=Math.atan2(x,z);if(window.__setWalk)window.__setWalk(!!(x||z));
 camera.target.set(player.position.x*.25,.8,player.position.z*.25-1.2);
-const t=performance.now()/300;messes.forEach((m,i)=>{if(!m.done)m.mesh.scaling.setAll(1+Math.sin(t+i)*.08)})});
+});
 
 
 // REAL photo textures on room surfaces (Poly Haven CC0)
