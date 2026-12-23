@@ -108,6 +108,28 @@ if(x||z)player.rotation.y=Math.atan2(x,z);
 camera.target.set(player.position.x*.35,1,player.position.z*.35-1);
 const t=performance.now()/300;messes.forEach((m,i)=>{if(!m.done)m.mesh.scaling.setAll(1+Math.sin(t+i)*.08)})});
 
+
+// REAL photo textures on room surfaces (Poly Haven CC0)
+function photoMat(name,asset,repeatX,repeatY){
+ const base='https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/'+asset+'/'+asset;
+ const m=new BABYLON.PBRMaterial(name,scene);
+ const diff=new BABYLON.Texture(base+'_diff_1k.jpg',scene);
+ const nor=new BABYLON.Texture(base+'_nor_gl_1k.jpg',scene);
+ const rough=new BABYLON.Texture(base+'_rough_1k.jpg',scene);
+ [diff,nor,rough].forEach(t=>{t.uScale=repeatX;t.vScale=repeatY});
+ m.albedoTexture=diff;m.bumpTexture=nor;m.metallicTexture=rough;
+ m.useRoughnessFromMetallicTextureGreen=true;m.useMetallnessFromMetallicTextureBlue=false;
+ m.roughness=1;m.metallic=0;return m;
+}
+floor.material=photoMat('realWoodFloor','wood_floor',4,3);
+const rugMesh=scene.getMeshByName('rug');if(rugMesh)rugMesh.material=photoMat('realCarpet','dirty_carpet',3,2);
+['backwall','leftwall','rightwall'].forEach(n=>{const w=scene.getMeshByName(n);if(w)w.material=photoMat('realWall'+n,'beige_wall_001',5,2)});
+for(let i=0;i<14;i++){const pl=scene.getMeshByName('plank'+i);if(pl)pl.isVisible=false}
+box('ceiling',18,.25,14,0,5.05,0,photoMat('realCeiling','plastered_wall_02',5,4));
+box('baseboardBack',18,.28,.08,0,.14,-6.8,mat('baseboard',.92,.9,.86,.55));
+box('baseboardLeft',.08,.28,14,-8.8,.14,0,mat('baseboardL',.92,.9,.86,.55));
+box('baseboardRight',.08,.28,14,8.8,.14,0,mat('baseboardR',.92,.9,.86,.55));
+
 // REAL scanned assets (Poly Haven, CC0) — replace the box furniture
 ['sofa','sofaback','table','bookcase','arcade','screen','vending','cart','coffeetabletop','mug','remote'].forEach(n=>{const m=scene.getMeshByName(n);if(m)m.isVisible=false});
 for(let i=0;i<12;i++){const m=scene.getMeshByName('book'+i);if(m)m.isVisible=false}
