@@ -76,7 +76,7 @@ const broom=BABYLON.MeshBuilder.CreateCylinder('broom',{height:1.7,diameter:.09}
 const kinds=[['broom',.85,.65,.25],['mop',.15,.45,.95],['sponge',.25,.35,.2]],messes=[];
 for(let i=0;i<8;i++){const k=kinds[i%3],m=BABYLON.MeshBuilder.CreateDisc('mess'+i,{radius:.55+Math.random()*.35,tessellation:48},scene);
 m.rotation.x=Math.PI/2;m.position.set(-6.5+Math.random()*13,.06,-4.5+Math.random()*9);
-m.material=mat('messmat'+i,k[1],k[2],k[3]);m.material.emissiveColor=new BABYLON.Color3(k[1]*.35,k[2]*.35,k[3]*.35);
+m.material=mat('messmat'+i,k[1],k[2],k[3],k[0]==='mop'?.05:.95);if(k[0]==='mop'){m.material.metallic=.1}
 messes.push({mesh:m,kind:k[0],done:false})}
 let tool='broom',stamina=12,left=8;
 const score=document.getElementById('score'),msg=document.getElementById('msg');
@@ -104,7 +104,7 @@ scene.onBeforeRenderObservable.add(()=>{const dt=Math.min(engine.getDeltaTime()/
 let x=joy.x+(keys.d?1:0)-(keys.a?1:0),z=joy.y+(keys.s?1:0)-(keys.w?1:0);const l=Math.hypot(x,z);if(l>1){x/=l;z/=l}
 player.position.x=Math.max(-8.2,Math.min(8.2,player.position.x+x*sp));
 player.position.z=Math.max(-6.2,Math.min(6.2,player.position.z+z*sp));
-if(x||z)player.rotation.y=Math.atan2(x,z);
+if(x||z)player.rotation.y=Math.atan2(x,z);if(window.__setWalk)window.__setWalk(!!(x||z));
 camera.target.set(player.position.x*.35,1,player.position.z*.35-1);
 const t=performance.now()/300;messes.forEach((m,i)=>{if(!m.done)m.mesh.scaling.setAll(1+Math.sin(t+i)*.08)})});
 
@@ -125,7 +125,7 @@ floor.material=photoMat('realWoodFloor','wood_floor',4,3);
 const rugMesh=scene.getMeshByName('rug');if(rugMesh)rugMesh.material=photoMat('realCarpet','dirty_carpet',3,2);
 ['backwall','leftwall','rightwall'].forEach(n=>{const w=scene.getMeshByName(n);if(w)w.material=photoMat('realWall'+n,'beige_wall_001',5,2)});
 for(let i=0;i<14;i++){const pl=scene.getMeshByName('plank'+i);if(pl)pl.isVisible=false}
-box('ceiling',18,.25,14,0,5.05,0,photoMat('realCeiling','plastered_wall_02',5,4));
+// ceiling removed at Christopher's order
 box('baseboardBack',18,.28,.08,0,.14,-6.8,mat('baseboard',.92,.9,.86,.55));
 box('baseboardLeft',.08,.28,14,-8.8,.14,0,mat('baseboardL',.92,.9,.86,.55));
 box('baseboardRight',.08,.28,14,8.8,.14,0,mat('baseboardR',.92,.9,.86,.55));
@@ -144,7 +144,7 @@ function loadModel(name,x,z,rotY,targetW){
   const bb=rootNode.getHierarchyBoundingVectors();const size=bb.max.subtract(bb.min);
   const sc=targetW/Math.max(size.x,.001);rootNode.scaling.setAll(sc);
   rootNode.position.set(x,-bb.min.y*sc,z);rootNode.rotation.y=rotY;
-  loadedCount++;msg.textContent='Real furniture loaded: '+loadedCount+'/7 — walk to a mess.';
+  loadedCount++;msg.textContent='Real furniture loaded: '+loadedCount+'/11 — walk to a mess.';
  }).catch(e=>{msg.textContent='One asset failed to load: '+name});
 }
 loadModel('sofa_03',-3.8,-5.1,0,4.6);
@@ -154,6 +154,27 @@ loadModel('wooden_bookshelf_worn',5.2,-6.1,0,2.6);
 loadModel('potted_plant_01',7.7,-5.6,0,1.1);
 loadModel('metal_trash_can',7.8,4.6,0,.75);
 loadModel('plastic_broom',6.6,5.4,.6,.55);
+
+
+// Update: real character + more real assets, no ceiling
+['body','head','broom'].forEach(n=>{const m=scene.getMeshByName(n);if(m)m.isVisible=false});
+let walkAnim=null,idleAnim=null;
+BABYLON.SceneLoader.ImportMeshAsync('','https://assets.babylonjs.com/meshes/','Xbot.glb',scene).then(r=>{
+ const rootNode=new BABYLON.TransformNode('xbotRoot',scene);
+ r.meshes.forEach(m=>{if(m.parent===null)m.parent=rootNode;m.receiveShadows=true;shadowGen.addShadowCaster(m)});
+ const bb=rootNode.getHierarchyBoundingVectors();const h=bb.max.y-bb.min.y;const sc=1.75/Math.max(h,.001);
+ rootNode.scaling.setAll(sc);rootNode.position.y=-bb.min.y*sc;rootNode.parent=player;
+ r.animationGroups.forEach(g=>{const n=g.name.toLowerCase();if(n.includes('walk'))walkAnim=g;if(n.includes('idle'))idleAnim=g});
+ if(idleAnim)idleAnim.start(true);
+ window.__setWalk=moving=>{if(walkAnim&&idleAnim){if(moving&&!walkAnim.isPlaying){idleAnim.stop();walkAnim.start(true)}if(!moving&&!idleAnim.isPlaying){walkAnim.stop();idleAnim.start(true)}}};
+ msg.textContent='Real character loaded.';
+}).catch(e=>{msg.textContent='Character failed to load.'});
+loadModel('television_02',-7.9,-1.5,Math.PI/2,1.7);
+loadModel('wall_clock',2.2,-6.75,0,.65);
+loadModel('hanging_picture_frame_01',-6.8,-6.75,0,1.0);
+loadModel('desk_lamp_arm_01',5.6,2.4,-.6,.8);
+['poster1','poster2','lampshade','lampstand','window'].forEach(n=>{const m=scene.getMeshByName(n);if(m)m.isVisible=false});
+for(let i=0;i<7;i++){const m=scene.getMeshByName('blind'+i);if(m)m.isVisible=false}
 
 hud();engine.runRenderLoop(()=>scene.render());addEventListener('resize',()=>engine.resize());
 </script></body></html>
