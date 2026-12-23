@@ -1248,5 +1248,62 @@ messes.forEach((mm,idx)=>{
  });
 })();
 
+// ---- Pass: symmetric plain-linen curtains clear of bookshelf, blue-grey puddles ----
+(function(){
+ // hide every earlier curtain/rod/ring/finial attempt (some showed stripes/trapezoid)
+ scene.meshes.forEach(m=>{if(/curtain|drape|tieback/i.test(m.name))m.isVisible=false;});
+ function plainCurtain(name,cx,side){
+  const W=.95,H=3.55,folds=6;
+  const c=BABYLON.MeshBuilder.CreatePlane(name,
+   {width:W,height:H,subdivisionsX:160,subdivisionsY:24,sideOrientation:BABYLON.Mesh.DOUBLESIDE},scene);
+  const pos=c.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+  const cols=new Float32Array(pos.length/3*4);
+  for(let i=0,j=0;i<pos.length;i+=3,j+=4){
+   const u=pos[i]/W+.5, v=pos[i+1]/H+.5; // v=1 top, 0 hem
+   const phase=u*folds*Math.PI*2;
+   const fold=Math.sin(phase);
+   const gather=.68+.32*(1-v); // gathered top narrower than hem, gentle (not wedge)
+   pos[i]=pos[i]*gather+Math.cos(phase)*.035;
+   pos[i+2]=fold*(.16+.07*(1-v)); // vertical folds in z
+   const shade=.34+.78*Math.pow(fold*.5+.5,1.3); // strong vertical bands only
+   cols[j]=shade;cols[j+1]=shade*.94;cols[j+2]=shade*.82;cols[j+3]=1;
+  }
+  c.setVerticesData(BABYLON.VertexBuffer.PositionKind,pos);
+  c.setVerticesData(BABYLON.VertexBuffer.ColorKind,cols);
+  c.useVertexColors=true;c.createNormals(true);
+  c.position.set(cx,2.86,-6.18);
+  const m=new BABYLON.PBRMaterial(name+'Mat',scene);
+  m.albedoColor=new BABYLON.Color3(.94,.87,.72); // plain linen, NO texture/stripes
+  m.roughness=.97;m.metallic=0;m.backFaceCulling=false;
+  c.material=m;c.receiveShadows=true;shadowGen.addShadowCaster(c);
+  return c;
+ }
+ // symmetric about window centre x=1.8; hems approx -1.05..-0.05 and 3.65..4.65,
+ // clear of bookshelf (centre 5.6, left edge ~4.7)
+ plainCurtain('curtainPlainL',-0.55,-1);
+ plainCurtain('curtainPlainR',4.15,1);
+ const rodM=mat('curtainRodPlainM',.3,.23,.16,.3,.85);
+ const rod=BABYLON.MeshBuilder.CreateCylinder('curtainRodPlain',{height:6.3,diameter:.08},scene);
+ rod.rotation.z=Math.PI/2;rod.position.set(1.8,4.72,-6.18);rod.material=rodM;
+ shadowGen.addShadowCaster(rod);
+ [-1.42,5.02].forEach((x,i)=>{
+  const fin=BABYLON.MeshBuilder.CreateSphere('curtainFinialPlain'+i,{diameter:.24},scene);
+  fin.position.set(x,4.72,-6.18);fin.material=rodM;shadowGen.addShadowCaster(fin);
+ });
+ // PUDDLES: blue-grey reflective, subtle, not flat gray / not chrome
+ scene.meshes.forEach(m=>{
+  if(m.name.startsWith('smoothPuddle')||m.name.startsWith('smoothDrop')||/^spill/.test(m.name)){
+   const pm=new BABYLON.PBRMaterial(m.name+'Blue',scene);
+   pm.albedoColor=new BABYLON.Color3(.16,.30,.44);
+   pm.metallic=.35;pm.roughness=.05;pm.alpha=.78;
+   pm.reflectivityColor=new BABYLON.Color3(.55,.72,.9);
+   pm.emissiveColor=new BABYLON.Color3(.015,.04,.07);
+   if(pm.environmentIntensity!==undefined)pm.environmentIntensity=1.6;
+   pm.transparencyMode=BABYLON.Material.MATERIAL_ALPHABLEND;
+   m.material=pm;m.receiveShadows=true;
+  }
+ });
+})();
+
 hud();loadMsg();
 </script></body></html>
