@@ -406,5 +406,144 @@ yardTree(-13.5,-4,1.25);yardTree(13.5,-6,1.4);yardTree(-12,6,1.05);yardTree(12.5
  roof.scaling.z=.62;roof.material=mat('farRoofM'+i,.42,.3,.24,.9);
 });
 
+
+// ---- Pass: window flip, curtains, hedges, soft sun, lamp, picture, puddles, TV faces sofa ----
+// 1) outdoor view was vertically flipped: flip texture V so sky is on top
+(function(){const paneMesh=scene.getMeshByName('daylightPane');
+ if(paneMesh&&paneMesh.material&&paneMesh.material.albedoTexture){
+  const t=paneMesh.material.albedoTexture;t.vScale=-1;t.vOffset=1;
+  if(paneMesh.material.emissiveTexture&&paneMesh.material.emissiveTexture!==t){
+   paneMesh.material.emissiveTexture.vScale=-1;paneMesh.material.emissiveTexture.vOffset=1;}
+ }})();
+// visible linen curtains with real folds, both sides, double-sided
+['curtainL','curtainR'].forEach(n=>{const c=scene.getMeshByName(n);if(c)c.isVisible=false});
+function linenCurtain(name,x){
+ const c=BABYLON.MeshBuilder.CreatePlane(name,{width:1.05,height:3.25,subdivisions:36,sideOrientation:BABYLON.Mesh.DOUBLESIDE},scene);
+ const pos=c.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+ const cols=new Float32Array(pos.length/3*4);
+ for(let i=0,j=0;i<pos.length;i+=3,j+=4){
+  const fold=Math.sin(pos[i]*16);
+  pos[i+2]=fold*.11;
+  const shade=.72+.28*(fold*.5+.5); // fold shading baked as vertex color
+  cols[j]=shade;cols[j+1]=shade*.94;cols[j+2]=shade*.82;cols[j+3]=1;
+ }
+ c.setVerticesData(BABYLON.VertexBuffer.PositionKind,pos);
+ c.setVerticesData(BABYLON.VertexBuffer.ColorKind,cols);c.useVertexColors=true;
+ c.createNormals(true);
+ c.position.set(x,2.98,-6.48);
+ const m=mat(name+'Mat',.84,.78,.66,1);m.backFaceCulling=false;c.material=m;
+ c.receiveShadows=true;shadowGen.addShadowCaster(c);return c;
+}
+linenCurtain('linenCurtainL',-.62);linenCurtain('linenCurtainR',4.22);
+// tiebacks
+[-.62,4.22].forEach((x,i)=>{const t=BABYLON.MeshBuilder.CreateTorus('tieback'+i,{diameter:.34,thickness:.045},scene);
+ t.position.set(x,2.15,-6.42);t.rotation.x=.35;t.material=mat('tieM'+i,.45,.32,.18,.7);});
+// 2) remove warped floating neighbor-house roofs; hedges + fence + trees farther back instead
+for(let i=0;i<3;i++){['farHouse'+i,'farRoof'+i].forEach(n=>{const m=scene.getMeshByName(n);if(m)m.isVisible=false})}
+(function(){
+ const hedgeM=mat('hedge',.16,.32,.15,1);
+ function hedge(x,z,w,d){const h=BABYLON.MeshBuilder.CreateSphere('hedge'+x+'_'+z,{diameter:1,segments:14},scene);
+  h.scaling.set(w,1.05,d);h.position.set(x,.48,z);h.material=hedgeM;
+  h.receiveShadows=true;shadowGen.addShadowCaster(h);}
+ for(let x=-15;x<=15;x+=3.1)hedge(x,-15.5,3.3,1.5);
+ for(let z=-12;z<=9;z+=3.1){hedge(-15.5,z,1.5,3.3);hedge(15.5,z,1.5,3.3);}
+ // wooden fence behind hedges, back + sides
+ const fenceM=mat('fence',.48,.38,.27,.92);
+ function fenceRun(x,z,len,rotY){
+  const g=new BABYLON.TransformNode('fenceRun',scene);g.position.set(x,0,z);g.rotation.y=rotY;
+  for(let i=0;i<=Math.floor(len/1.6);i++){const post=box('fencePost',.13,1.35,.13,-len/2+i*1.6,.67,0,fenceM);post.parent=g;}
+  [.42,.92].forEach(y=>{const rail=box('fenceRail',len,.13,.06,0,y,.07,fenceM);rail.parent=g;});
+ }
+ fenceRun(0,-17,32,0);fenceRun(-17,-3,28,Math.PI/2);fenceRun(17,-3,28,Math.PI/2);
+})();
+// 3) remove fake sunlight star/patch; soft directional shadows only
+(function(){const p=scene.getMeshByName('daylightPatch');if(p)p.isVisible=false;
+ sun.intensity=2.7;shadowGen.blurKernel=64;shadowGen.darkness=.38;
+ if(shadowGen.useBlurExponentialShadowMap!==undefined)shadowGen.useBlurExponentialShadowMap=true;
+})();
+// 5) real picture inside the black frame: painted landscape, sky on top
+(function(){
+ const dt=new BABYLON.DynamicTexture('framePicture',{width:512,height:640},scene,false);
+ const ctx=dt.getContext();
+ const sky=ctx.createLinearGradient(0,0,0,360);
+ sky.addColorStop(0,'#7fb2dd');sky.addColorStop(1,'#f2e3c2');
+ ctx.fillStyle=sky;ctx.fillRect(0,0,512,640);
+ ctx.fillStyle='#fff3cf';ctx.beginPath();ctx.arc(390,105,42,0,7);ctx.fill();
+ ctx.fillStyle='rgba(255,255,255,.9)';
+ [[120,110,90,22],[300,70,110,24]].forEach(c=>{ctx.beginPath();ctx.ellipse(c[0],c[1],c[2]/2,c[3]/2,0,0,7);ctx.fill();});
+ ctx.fillStyle='#5d7d8c';ctx.beginPath();ctx.moveTo(0,360);ctx.lineTo(150,215);ctx.lineTo(300,360);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#48697c';ctx.beginPath();ctx.moveTo(190,360);ctx.lineTo(360,190);ctx.lineTo(512,360);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#f4f7f7';ctx.beginPath();ctx.moveTo(322,232);ctx.lineTo(360,190);ctx.lineTo(398,232);ctx.lineTo(372,222);ctx.lineTo(358,238);ctx.lineTo(340,220);ctx.closePath();ctx.fill();
+ const field=ctx.createLinearGradient(0,360,0,640);
+ field.addColorStop(0,'#7da457');field.addColorStop(1,'#4e7438');
+ ctx.fillStyle=field;ctx.fillRect(0,360,512,280);
+ ctx.fillStyle='#3d6330';
+ [[70,470,54],[445,500,64],[150,545,42]].forEach(t=>{ctx.beginPath();ctx.arc(t[0],t[1],t[2],0,7);ctx.fill();
+  ctx.fillStyle='#5a4632';ctx.fillRect(t[0]-6,t[1]+20,12,70);ctx.fillStyle='#3d6330';});
+ dt.update();dt.vScale=-1;dt.vOffset=1;
+ const pic=BABYLON.MeshBuilder.CreatePlane('framePicturePlane',{width:.52,height:.64},scene);
+ pic.position.set(7.85,2.42,-6.6);
+ const m=new BABYLON.PBRMaterial('framePictureMat',scene);
+ m.albedoTexture=dt;m.roughness=.55;m.metallic=0;pic.material=m;pic.receiveShadows=true;
+ // thin inner mat border
+ const border=BABYLON.MeshBuilder.CreatePlane('frameMatBorder',{width:.6,height:.72},scene);
+ border.position.set(7.85,2.42,-6.615);border.material=mat('frameMatM',.93,.9,.84,.8);
+})();
+// 6) smoother reflective puddles replacing jagged matte spills
+messes.forEach((mm,idx)=>{
+ if(mm.kind!=='mop')return;
+ mm.mesh.getChildMeshes().forEach(c=>{c.isVisible=false});
+ function smoothBlob(name,r,x,z,seedOff){
+  const b=BABYLON.MeshBuilder.CreateDisc(name,{radius:r,tessellation:72,sideOrientation:BABYLON.Mesh.DOUBLESIDE},scene);
+  const pos=b.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+  for(let i=0;i<pos.length;i+=3){
+   const d=Math.hypot(pos[i],pos[i+1]);
+   if(d>.01){const a=Math.atan2(pos[i+1],pos[i]);
+    const f=1+.16*Math.sin(a*3+seedOff)+.09*Math.sin(a*5+seedOff*2)+.05*Math.sin(a*8+seedOff);
+    pos[i]*=f;pos[i+1]*=f;}
+  }
+  b.setVerticesData(BABYLON.VertexBuffer.PositionKind,pos);b.createNormals(true);
+  b.rotation.x=Math.PI/2;b.position.set(x,.016,z);
+  const m=new BABYLON.PBRMaterial(name+'Mat',scene);
+  m.albedoColor=new BABYLON.Color3(.05,.09,.14);m.roughness=.04;m.metallic=.08;
+  m.alpha=.8;m.reflectivityColor=new BABYLON.Color3(1,1,1);
+  if(m.environmentIntensity!==undefined)m.environmentIntensity=1.6;
+  b.material=m;b.receiveShadows=true;b.parent=mm.mesh;return b;
+ }
+ smoothBlob('smoothPuddle'+idx,.74,0,0,idx*1.7+1);
+ smoothBlob('smoothPuddleB'+idx,.32,.58,.34,idx*2.3+4);
+ for(let j=0;j<6;j++){const d=BABYLON.MeshBuilder.CreateSphere('smoothDrop'+idx+'_'+j,{diameter:.05+rnd()*.05},scene);
+  d.scaling.y=.22;d.position.set((rnd()-.5)*1.8,.018,(rnd()-.5)*1.5);
+  const dm=new BABYLON.PBRMaterial('smoothDropM'+idx+'_'+j,scene);
+  dm.albedoColor=new BABYLON.Color3(.06,.1,.16);dm.roughness=.03;dm.metallic=.08;dm.alpha=.85;
+  d.material=dm;d.parent=mm.mesh;}
+});
+// 4+7) lamp + TV roots load async: adjust once they exist
+(function(){
+ let tries=0;
+ const iv=setInterval(()=>{
+  tries++;
+  const lampRoot=scene.getTransformNodeByName('desk_lamp_arm_01Root');
+  const tvRoot=scene.getTransformNodeByName('television_02Root');
+  if(lampRoot&&!lampRoot.__fixed){
+   lampRoot.__fixed=true;
+   lampRoot.scaling.scaleInPlace(2.1); // was tiny/invisible on side table
+   lampRoot.position.set(-1.25,.65,-5.65);lampRoot.rotation.y=.9;
+   lamp.intensity=1.1;lamp.position.set(-1.1,1.45,-5.5);
+  }
+  if(tvRoot&&!tvRoot.__fixed){
+   tvRoot.__fixed=true;
+   // TV in front of sofa, screen facing sofa (-z), low console, no intersections with table
+   tvRoot.position.set(-3.6,.4,-1.45);tvRoot.rotation.y=Math.PI;
+   ['tvConsole','tvConsoleTop'].forEach(n=>{const c=scene.getMeshByName(n);if(!c)return;
+    c.position.x=-3.6;c.position.z=-1.45;c.rotation.y=Math.PI/2;
+    if(n==='tvConsole'){c.position.y=.2;c.scaling.y=.72;}
+    if(n==='tvConsoleTop')c.position.y=.41;});
+  }
+  if((lampRoot&&tvRoot)||tries>80)clearInterval(iv);
+ },250);
+})();
+
+
 hud();loadMsg();
 </script></body></html>
