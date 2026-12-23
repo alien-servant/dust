@@ -55,13 +55,66 @@ const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(.5,16,12),tube=new T.
 function group(x,y,z,p=s){let g=new T.Group();p.add(g);g.position.set(x,y,z);return g}
 function obj(x,y,z,w,h,d,c,p=s,geo=cube){
 let m=typeof c==='object'?c:mats[c]??=new T.MeshStandardMaterial({color:c})
+if(geo===cube&&Math.min(w,h,d)>.02&&w<7&&h<3){
+ let radius=Math.min(w,h,d)*([0x448989,0x397a79,gold,cream,0xc66a36,teal].includes(c)?.42:.18)
+ geo=bevel(w,h,d,Math.min(radius,.134))
+}
 let a=new T.Mesh(geo,m);p.add(a);a.position.set(x,y,z);a.scale.set(w,h,d);a.castShadow=a.receiveShadow=true;return a}
 const ball=(...a)=>obj(...a.slice(0,7),a[7]||s,sphere),cyl=(...a)=>obj(...a.slice(0,7),a[7]||s,tube),lit=color=>new T.MeshBasicMaterial({color})
-function solid(x,y,z,w,h,d,c){walls.push([x,z,w/2+.27,d/2+.27]);return obj(x,y,z,w,h,d,c)}
+function solid(x,y,z,w,h,d,c){if(h<1.5)shadow(s,x,z,w*1.5,d*1.75);walls.push([x,z,w/2+.27,d/2+.27]);return obj(x,y,z,w,h,d,c)}
 let sun=new T.DirectionalLight(0xffd296,3.6);sun.position.set(-6,6,-10);s.add(sun,new T.HemisphereLight(0xffe6de,0xc997ae,1.65));sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-11,right:11,top:11,bottom:-11,near:.1,far:32});sun.shadow.mapSize.set(1536,1536);sun.shadow.normalBias=.018
 let seed=77;function rand(){seed=seed*16807%2147483647;return seed/2147483647}
 const wood=0x86432d,dark=0x292334,cream=0xffdfb1,teal=0x236467,gold=0xf3a535,glow=lit(0xffefb0)
+// Rounded upholstery and bevels, cached in normalized mesh coordinates.
+const bevels=new Map()
+function bevel(w,h,d,r){
+ let key=[w,h,d,r].join()
+ if(bevels.has(key))return bevels.get(key)
+ let g=new T.BoxGeometry(1,1,1,7,7,7),a=g.attributes.position,n=g.attributes.normal
+ for(let i=0;i<a.count;i++){
+  let q=new V().fromBufferAttribute(a,i),b=new V(w,h,d)
+  for(let k of ['x','y','z']){
+   let u=q[k],j=Math.round((.5-Math.abs(u))*7)
+   q[k]=Math.sign(u)*(b[k]/2-j*r/3)
+  }
+  let lim=b.clone().multiplyScalar(.5).addScalar(-r),v=q.clone().clamp(lim.clone().negate(),lim)
+  q.sub(v).normalize();let normal=q.clone().multiply(b).normalize()
+  v.addScaledVector(q,r).divide(b)
+  a.setXYZ(i,v.x,v.y,v.z);n.setXYZ(i,normal.x,normal.y,normal.z)
+ }
+ bevels.set(key,g);return g
+}
+function surface(color,wooden=false){
+ let c=document.createElement('canvas');c.width=512;c.height=256
+ let g=c.getContext('2d');g.fillStyle='#eeeeee';g.fillRect(0,0,512,256)
+ for(let i=0;i<(wooden?1700:19000);i++){
+ let x=rand()*512,y=rand()*256
+ g.strokeStyle=rand()<.5?'rgba(30,14,8,'+rand()*.35+')':'rgba(255,255,244,.45)'
+ g.lineWidth=rand()*1.5;g.beginPath();g.moveTo(x,y)
+ if(wooden)g.bezierCurveTo(x+28,y+Math.sin(y*.1)*4,x+71,y+2,x+rand()*170,y)
+ else g.lineTo(x+2,y+2)
+ g.stroke()
+ }
+ let map=new T.CanvasTexture(c);map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(wooden?1:4,wooden?1:3);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+ return new T.MeshStandardMaterial({color,map,bumpMap:map,bumpScale:wooden?.002:.001,roughness:wooden?.46:.89})
+}
+for(let c of [teal,0x448989,0x397a79,0xad4a34,0xc66a36,0xac4824,0x24314a,0x27354a,cream])mats[c]=surface(c)
+for(let c of [wood,0xc57e50,0xb76944,0xd48b52,0xba7446])mats[c]=surface(c,true)
+function softMap(){
+ let c=document.createElement('canvas');c.width=c.height=128
+ let a=c.getContext('2d'),b=a.createRadialGradient(64,64,0,64,64,64)
+ b.addColorStop(0,'#fff');b.addColorStop(.42,'rgba(255,255,255,.52)');b.addColorStop(1,'rgba(255,255,255,0)')
+ a.fillStyle=b;a.fillRect(0,0,128,128);return new T.CanvasTexture(c)
+}
+const soft=softMap()
+function shadow(parent,x,z,w,d){
+ let a=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map:soft,color:0x140f16,transparent:true,opacity:.6,depthWrite:false}))
+ a.rotation.x=-pi/2;a.position.set(x,.035,z);parent.add(a)
+}
+r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.21
+let rim=new T.DirectionalLight(0xa9ceff,1.05);rim.position.set(4,5,3);s.add(rim)
+
 let sky=document.createElement('canvas');sky.width=1024;sky.height=512;let ctx=sky.getContext('2d'),grad=ctx.createLinearGradient(0,0,0,512)
 ;['#383968','#a16091','#ff8e77','#ffd784','#f18779'].forEach((c,i)=>grad.addColorStop(i/4,c));ctx.fillStyle=grad;ctx.fillRect(0,0,1024,512)
 ctx.fillStyle='#fff9c1';ctx.beginPath();ctx.arc(408,338,41,0,7);ctx.fill()
@@ -78,8 +131,8 @@ for(let z of [-4.55,2.6])solid(1.9,1.7,z,.16,3.4,z<0?2.9:6.8,0x22464e)
 solid(6.1,1.7,0,3.8,3.4,.18,0xbb6346)
 function rug(x,z,w,d,c){obj(x,.012,z,w,.02,d,c);for(let k of [-1,1]){obj(x,.025,z+k*(d/2-.15),w-.25,.01,.04,cream);obj(x+k*(w/2-.15),.025,z,.04,.01,d-.28,cream)}}
 rug(-3,-1.6,5.7,4.9,0xad4a34);rug(5,3.5,5,4,teal)
-function plant(x,z){
-solid(x,.28,z,.5,.55,.5,0xc4633f)
+const inkSoil=0x281810;function plant(x,z){
+walls.push([x,z,.52,.52]);cyl(x,.28,z,.54,.55,.54,0xa75636);cyl(x,.55,z,.58,.069,.58,0xb66a49);cyl(x,.59,z,.49,.02,.49,inkSoil)
 for(let i=0;i<14;i++){let a=i*2.4;let leaf=ball(x+.32*Math.sin(a),.77+rand()*.6,z+.32*Math.cos(a),.32,1.1,.16,i%2?0x317960:0x124d45);leaf.rotation.set(0,a,0);leaf.rotateX(.72)}}
 plant(-7,-5);plant(.85,-5);plant(7.2,5);plant(-7,4)
 solid(-3.6,.33,-4.1,4.6,.48,1.45,teal)
@@ -99,32 +152,170 @@ for(let i=0;i<6;i++)ball(4+.21*rand(),1.17,-2.6+.2*rand(),.19,.2,.19,i%2?gold:0x
 solid(5.7,.34,1.92,2.6,.63,3.4,wood);obj(5.7,.72,1.92,2.6,.36,3.4,cream);obj(5.7,.95,2.42,2.65,.26,2.46,0xc66a36)
 for(let x of [5.1,6.3])ball(x,1,.76,1.14,.35,.72,cream)
 obj(5.7,2.19,.12,1.9,1.55,.08,dark);obj(5.7,2.19,.17,1.73,1.4,.04,0xf7b171);ball(5.7,2.2,.2,1,1,.03,0xd74425)
-const hero=group(-2,0,2.8),skin=0xa35638,shirt=0xf57721,ink=0x231b2d
-ball(0,1.02,0,.64,.85,.45,shirt,hero);cyl(0,.8,0,.53,.18,.41,shirt,hero)
-ball(0,1.27,.16,.61,.33,.36,0xbe411a,hero)
-ball(0,1.58,0,.49,.57,.47,skin,hero)
-ball(0,1.63,.07,.52,.48,.44,ink,hero)
-for(let k of [-1,1]){ball(.105*k,1.56,-.213,.047,.078,.035,ink,hero);ball(.245*k,1.55,0,.09,.14,.09,skin,hero)}
-ball(0,1.78,0,.56,.33,.54,teal,hero);ball(0,1.72,-.22,.56,.064,.45,teal,hero);obj(0,1.77,.256,.19,.073,.025,cream,hero)
-let legs=[],arms=[]
-for(let k of [-1,1]){
-let leg=group(k*.145,.75,0,hero);legs.push(leg)
-cyl(0,-.31,0,.25,.65,.28,0x253552,leg);obj(0,-.63,-.055,.255,.17,.41,cream,leg);obj(0,-.68,-.055,.26,.065,.43,teal,leg)
-let arm=group(k*.31,1.25,0,hero);arms.push(arm)
-ball(0,-.23,0,.24,.67,.27,shirt,arm);ball(0,-.55,0,.185,.23,.19,skin,arm)}
-let hand=group(0,-.55,0,arms[1]),tools=[0,1,2,3].map(()=>group(0,0,0,hand))
+// Elliptical contours specified from hem to collar, or chin to crown.
+function form(parent,color,rows,detail=24){
+ const verts=[],uv=[],idx=[]
+ rows.forEach(([y,w,d,z=0],j)=>{
+  for(let i=0;i<=detail;i++){
+   let u=i/detail,a=u*2*pi
+   verts.push(Math.sin(a)*w,y,Math.cos(a)*d+z);uv.push(u,j/(rows.length-1))
+   let k=verts.length/3-1
+   if(i&&j)idx.push(k-detail-2,k-detail-1,k,k-detail-2,k,k-1)
+  }
+ })
+ let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals()
+ return obj(0,0,0,1,1,1,color,parent,geo)
+}
+function line(parent,color,r,...pts){
+ let g=new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(v=>new V(...v))),14,r,7,false)
+ return obj(0,0,0,1,1,1,color,parent,g)
+}
+const ink=0x20191b,hero=group(-2,0,2.8),mate=group(3.2,0,3.7)
+function actor(root,other){
+ let coat=other?0x24314a:0xac4824,hair=other?0x47332c:ink,skin=other?0xd39a77:0xa96043,pants=other?0x413c39:0x27354a
+ let body=group(0,.92,0,root),head=group(0,.595,-.03,body),legs=[],hands=[],eyes=[]
+ shadow(root,0,0,1.22,.8)
+ form(body,coat,[[-.095,0,0],[-.09,.173,.128],[-.052,.178,.13],[-.04,.172,.13],[.005,.19,.144],[.05,.177,.136],[.095,.187,.137],[.19,.174,.127],[.31,.207,.148,-.014],[.395,.229,.137],[.456,.223,.122],[.503,.145,.098],[.526,.085,.078],[.53,0,0]])
+ cyl(0,.54,0,.144,.18,.145,skin,body)
+ if(!other){
+  ball(0,.424,.12,.395,.235,.196,0x82351f,body)
+  line(body,coat,.027,[-.174,.447,.125],[0,.382,.211],[.174,.447,.125])
+ }
+ line(body,other?cream:0x7c311e,.004,[0,-.059,-.132],[0,.12,-.14],[0,.3,-.165],[0,.479,-.112])
+ form(head,skin,[[-.018,0,0,-.06],[-.012,.042,.048,-.069],[.013,.073,.077,-.046],[.057,.092,.099,-.028],[.096,.102,.112,-.013],[.13,.099,.114,-.006],[.154,.105,.126,-.005],[.207,.103,.113,.003],[.249,.076,.083],[.265,0,0]],36)
+ ball(0,.157,.044,.224,.246,.204,hair,head)
+ ball(0,.096,-.125,.031,.079,.038,skin,head).rotation.x=.26
+ ball(0,.071,-.142,.039,.028,.034,skin,head)
+ form(head,hair,[[-.024,0,0,-.06],[-.013,.052,.057,-.069],[.014,.082,.09,-.047],[.046,.098,.109,-.023],[.054,.095,.105,-.023]])
+ line(head,0x542a26,.005,[-.032,.04,-.124],[0,.039,-.132],[.032,.04,-.124])
+ for(let k of [-1,1]){
+  ball(.102*k,.093,0,.039,.073,.046,skin,head)
+  ball(.102*k,.094,-.016,.022,.044,.015,0x894438,head)
+  let eye=group(.044*k,.113,-.112,head);eyes.push(eye);eye.rotation.y=-k*.43
+  ball(0,0,0,.047,.018,.014,0xe5cfb4,eye)
+  ball(0,0,-.006,.015,.016,.006,ink,eye)
+  ball(.003,.003,-.009,.004,.004,.002,cream,eye)
+  line(eye,hair,.005,[-k*.026,.021,-.004],[0,.026,-.006],[k*.027,.02,0])
+  line(head,hair,.007,[.008*k,.056,-.129],[.028*k,.052,-.125],[.045*k,.035,-.11])
+  if(!other)line(body,cream,.004,[.065*k,.484,-.105],[.07*k,.419,-.139],[.053*k,.323,-.164])
+ }
+ form(head,other?0x39363b:0x183e3c,[[.168,.115,.141],[.176,.118,.145],[.199,.119,.145],[.205,.116,.14],[.246,.106,.124],[.274,.074,.091],[.291,0,0]])
+ if(!other){
+  ball(0,.169,-.127,.246,.022,.199,0x16302f,head).rotation.x=-.095
+  line(head,0x45716c,.002,[0,.284,0],[0,.255,.114],[0,.18,.144])
+  ball(0,.29,0,.026,.016,.026,teal,head)
+ }
+ for(let k of [-1,1]){
+  let thigh=group(k*.093,.895,0,root),knee=group(0,-.402,0,thigh),shoe=group(0,-.403,0,knee)
+  form(thigh,pants,[[-.45,0,0],[-.417,.068,.075],[-.36,.074,.083],[-.33,.069,.078],[-.26,.083,.091],[-.1,.092,.118],[0,.098,.118],[.067,.085,.088],[.077,0,0]])
+  form(knee,pants,[[-.37,.061,.064],[-.34,.068,.07],[-.31,.06,.061],[-.19,.074,.08,.012],[-.1,.076,.084,.01],[-.03,.069,.077],[.026,.071,.078],[.052,0,0]])
+  ball(0,.008,-.053,.147,.154,.3,other?ink:0x564236,shoe)
+  obj(0,-.05,-.055,.15,.045,.305,0xc5af97,shoe)
+  for(let j=0;j<3;j++)cyl(0,.078-j*.008,-.06-j*.024,.009,.096,.009,cream,shoe).rotation.z=pi/2
+  legs.push({thigh,knee,shoe,k})
+  let upper=group(0,0,0,root),lower=group(0,0,0,root),palm=group(0,0,0,root)
+  form(upper,coat,[[-.361,0,0],[-.335,.072,.073],[-.28,.081,.079],[-.245,.073,.078],[-.14,.088,.089],[-.046,.096,.098],[.029,.08,.086],[.068,.047,.052],[.08,0,0]])
+  form(lower,coat,[[-.315,.047,.05],[-.276,.053,.054],[-.26,.071,.061],[-.225,.062,.059],[-.14,.075,.074],[-.06,.081,.083],[.005,.077,.078],[.052,0,0]])
+  ball(0,0,0,.096,.133,.094,skin,palm)
+  for(let j=0;j<4;j++)ball(-k*.028,.04-j*.024,-.033,.069,.024,.043,skin,palm)
+  ball(-k*.039,.039,.001,.045,.076,.05,skin,palm).rotation.z=k*.6
+  hands.push({upper,lower,palm,k})
+ }
+ return {root,body,head,hands,legs,eyes}
+}
+const player=actor(hero,false),friend=actor(mate,true)
+mate.scale.set(1.13,1.045,1.12)
+let cup=group(0,.04,-.079,friend.hands[1].palm)
+cyl(0,0,0,.121,.18,.121,0xb43928,cup);cyl(0,.09,0,.127,.018,.127,cream,cup)
+let hand=player.hands[1].palm,tools=[0,1,2,3].map(()=>group(0,0,0,hand))
+
 for(let i=0;i<2;i++){let g=tools[i];cyl(0,-.13,0,.05,1.47,.05,cream,g);obj(0,-.86,0,.55,.11,.17,i?teal:wood,g)
 for(let j=-6;j<=6;j++)obj(j*.04,-.99,0,.035,.2,.15,i?0x94e3ec:gold,g)}
 obj(0,-.08,0,.34,.16,.24,gold,tools[2]);obj(0,-.16,0,.34,.04,.24,teal,tools[2])
 const glass=new T.MeshPhongMaterial({color:0xc8efff,transparent:true,opacity:.73,shininess:120,specular:0xffffff})
-cyl(0,0,0,.055,.42,.055,glass,tools[3]).rotation.z=pi/2;ball(.22,0,0,.146,.146,.146,glass,tools[3])
-let smoke=Array.from({length:13},()=>ball(0,0,0,1,1,1,new T.MeshBasicMaterial({color:0xf2ecff,transparent:true,depthWrite:false}),hero))
+const pipe=tools[3],lighter=group(0,0,0,player.hands[0].palm)
+cyl(-.038,.033,0,.018,.203,.018,glass,pipe).rotation.x=pi/2
+ball(-.038,.033,-.114,.074,.071,.074,glass,pipe)
+const metal=new T.MeshStandardMaterial({color:0xc4b9a3,metalness:.55,roughness:.25})
+obj(.025,.021,-.047,.047,.109,.034,0xb11f18,lighter)
+obj(.025,.083,-.047,.046,.029,.035,metal,lighter)
+cyl(.013,.099,-.047,.019,.033,.019,ink,lighter).rotation.x=pi/2
+obj(.003,.085,-.047,.021,.012,.029,0xca3826,lighter)
+let fire=group(.034,.096,-.047,lighter)
+form(fire,lit(0xff9824),[[0,0,0],[.012,.012,.009],[.023,.009,.007],[.054,0,0,.005]])
+ball(0,.013,-.004,.017,.032,.021,lit(0xfffadc),fire)
+let flash=new T.PointLight(0xff9134,0,.85,2);flash.position.y=.025;fire.add(flash)
+function haze(parent,color){
+ let a=new T.Sprite(new T.SpriteMaterial({map:soft,color,transparent:true,depthWrite:false}));parent.add(a);return a
+}
+let halo=haze(fire,0xff862d);halo.material.blending=T.AdditiveBlending;halo.position.y=.024;halo.scale.setScalar(.21)
+let smoke=Array.from({length:25},()=>haze(hero,0xece9f7))
+const down=new V(0,-1,0),ease=(a,b,t)=>T.MathUtils.smoothstep(t,a,b)
+function reach({upper,lower,palm,k},start,end){
+ let dir=end.clone().sub(start),len=Math.min(.669,dir.length());dir.normalize()
+ let bend=new V(k*.58,-1,.66);bend.addScaledVector(dir,-bend.dot(dir)).normalize()
+ let mid=start.clone().addScaledVector(dir,len*.5).addScaledVector(bend,Math.sqrt(.335**2-len*len*.25))
+ upper.position.copy(start);upper.quaternion.setFromUnitVectors(down,mid.clone().sub(start).normalize())
+ lower.position.copy(mid);lower.quaternion.setFromUnitVectors(down,end.clone().sub(mid).normalize())
+ lower.scale.y=mid.distanceTo(end)/.335;palm.position.copy(end)
+}
+function pose(a,phase,speed,t,clean){
+ let isHero=a===player,sm=t>=0,grip=sm?ease(0,.72,t)*(1-ease(2.36,3.1,t)):0
+ let spark=sm?ease(.29,.96,t)*(1-ease(1.66,2.25,t)):0
+ let crouch=clean?ease(0,.24,elapsed)*(1-ease(.88,1.15,elapsed)):0
+ let low=selected===2?crouch:0,swing=Math.sin(phase)*speed,breath=Math.sin(time*2.7+(isHero?0:2))
+ let drop=.034*Math.abs(swing)+low*.34
+ a.body.position.y=.92-drop+.004*breath*(1-grip)
+ a.body.rotation.set(-.088*speed-.26*crouch-.68*low,.105*swing,-.032*swing)
+ a.head.rotation.set(.02*breath*(1-grip)+.18*crouch,-.07*swing+.055*Math.sin(time)*(1-grip),.025*breath*(1-grip))
+ for(let eye of a.eyes)eye.scale.y=1-.95*Math.pow(Math.max(0,Math.cos(time*1.82+(isHero?0:1))),440)
+ for(let {thigh,knee,shoe,k} of a.legs){
+ let cycle=k*Math.cos(phase),bend=.09+.86*speed*Math.max(0,cycle)+low*1.78
+ thigh.position.y=.895-drop
+ thigh.rotation.x=k*swing*.53+bend*.52
+ knee.rotation.x=-bend
+ shoe.rotation.x=bend-thigh.rotation.x-.24*Math.max(0,cycle)*speed
+ }
+ a.body.updateMatrix()
+ for(let arm of a.hands){
+ let k=arm.k,start=new V(k*.214,.418,0).applyMatrix4(a.body.matrix)
+ let end=new V(k*.31,.735-drop,-.112+k*swing*.27)
+ if(!isHero&&k===1)end.set(.258,1.036-drop,-.416)
+ if(isHero&&k===1){
+ end.set(.327,.958-drop,-.29+.045*swing)
+ end.lerp(new V(.175,.86-.55*low,-.53-.103*Math.sin(elapsed*12)),crouch)
+ end.lerp(new V(.038,1.521,-.26),grip)
+ }
+ if(isHero&&k===-1)end.lerp(new V(-.034,1.381,-.327),spark)
+ reach(arm,start,end)
+ }
+ if(!isHero)return
+ let thumb=player.hands[0].palm.children[5],strike=sm?ease(.84,1.04,t)*(1-ease(1.65,1.9,t)):0
+ thumb.position.set(.039,.039+spark*.043-strike*.013,-.019*spark);thumb.rotation.z=-.6+strike*.48
+ let flame=sm&&t>1.04&&t<1.64,flicker=.93+.115*Math.sin(49*t)+.055*Math.sin(79*t)
+ lighter.visible=sm&&t>.15&&t<2.45;fire.visible=flame;fire.scale.y=flicker;fire.rotation.z=.11*Math.sin(35*t)
+ flash.intensity=flame?.21*flicker:0;halo.material.opacity=.46*flicker
+ tools.forEach((g,i)=>g.visible=i===(sm?3:selected))
+ for(let i=0;i<2;i++){
+ let g=tools[i],p=hand.position
+ let aim=new V(.32,.125,-.47)
+ if(clean)aim.lerp(new V(.06,.125,-Math.min(1.5,hero.position.distanceTo(task.g.position))-.17*Math.sin(elapsed*12)),crouch)
+ let v=aim.sub(p);g.scale.y=v.length()/.99;g.quaternion.setFromUnitVectors(down,v.normalize())
+ }
+ smoke.forEach((q,i)=>{
+ let u=t-2.13-i*.028;q.visible=sm&&u>0&&u<1.24
+ if(q.visible){
+ q.position.set(.06*Math.sin(i*.55+u*4)*u,1.56+u*u*.34+.027*Math.sin(i+u*6),-.17-u*.43)
+ q.scale.setScalar(.045+.32*u);q.material.opacity=.26*(1-u/1.24);q.material.rotation=i+u
+ }})
+}
+
 const jobs=[],names=['Broom','Mop','Sponge'],types=['Crumbs','Spill','Grime']
 function mess(x,z,t){
 let g=group(x,.045,z)
 for(let i=0;i<20;i++){
 let a=rand()*6.28,h=rand()*.47,w=t?.13+rand()*.32:.05+rand()*.12
-let piece=(t?ball:obj)(h*Math.cos(a),t?0:.05,h*Math.sin(a)*.7,w,t?.016:.09,w*.82,[i%2?0xffbb42:0xa74514,0x3989aa,0x513128][t],g);piece.rotation.y=a}
+let piece=ball(h*Math.cos(a),t?0:.05,h*Math.sin(a)*.7,w,t?.016:.09,w*.82,[i%2?0xffbb42:0xa74514,0x3989aa,0x513128][t],g);piece.rotation.y=a}
 let beacon=group(0,.6,0,g)
 for(let k of [-1,1])obj(0,0,0,.055,.27,.055,glow,beacon).rotation.z=k*pi/4
 jobs.push({x,z,t,g,beacon})}
@@ -157,39 +348,16 @@ $('view').onlostpointercapture=()=>drag=null
 function free(x,z){return Math.abs(x)<7.65&&Math.abs(z)<5.65&&!walls.some(([a,b,w,d])=>Math.abs(x-a)<w&&Math.abs(z-b)<d)}
 s.updateMatrixWorld(true)
 let clock=new T.Clock(),time=0
-const mate=group(3.2,0,3.7),navy=0x192239,tan=0xe19d77,beard=0x654339,limbs=[]
-mate.scale.setScalar(1.06)
-cyl(0,1.05,0,.68,.62,.47,navy,mate)
-ball(0,1.32,0,.68,.21,.48,navy,mate)
-for(let y of [.78,.83,1.36])cyl(0,y,0,y>1?.46:.685,.025,y>1?.4:.48,cream,mate)
-for(let y=.9;y<1.36;y+=.1)ball(0,y,-.24,.033,.033,.033,gold,mate)
-ball(0,1.58,0,.5,.55,.47,tan,mate)
-ball(0,1.44,-.03,.48,.31,.44,beard,mate)
-ball(0,1.48,-.162,.325,.15,.2,tan,mate)
-ball(0,1.49,-.26,.124,.02,.02,beard,mate)
-ball(0,1.56,-.229,.09,.085,.08,tan,mate)
-ball(0,1.8,.022,.575,.45,.56,0x333342,mate)
-cyl(0,1.72,0,.58,.14,.56,0x44434b,mate)
-obj(.02,1.72,-.28,.12,.073,.011,navy,mate)
-obj(.02,1.72,-.29,.05,.037,.01,gold,mate)
-obj(.155,1.536,-.191,.041,.041,.013,navy,mate).rotation.z=.78
-for(let k of [-1,1]){
-ball(k*.108,1.59,-.215,.05,.047,.02,ink,mate)
-obj(k*.108,1.635,-.205,.115,.022,.021,beard,mate).rotation.z=k*.1
-let leg=group(.155*k,.77,0,mate),arm=group(.37*k,1.31,0,mate);limbs.push({leg,arm,k})
-cyl(0,-.32,0,.278,.66,.29,dark,leg);obj(0,-.68,-.064,.28,.175,.45,navy,leg)
-ball(0,-.25,0,.24,.67,.27,cream,arm);cyl(0,-.5,0,.21,.13,.21,navy,arm);cyl(0,-.5,0,.216,.032,.216,cream,arm);ball(0,-.62,0,.2,.23,.19,tan,arm)}
-let cup=group(0,-.59,-.14,limbs[1].arm)
-cyl(0,0,0,.17,.28,.17,0xee4338,cup);cyl(0,.14,0,.19,.035,.19,cream,cup)
+let gait=0,pace=0
 const route=[[3,-1.62],[.65,-1.62],[.35,.3,1],[-3.7,.65,0],[-3.1,4.55,1],[.5,2.4,0],[.6,-1.65],[3,-1.65],[3.2,3.7]]
 let stage=0,pause=1,notice='',until=0,trips=0
 function roam(dt){
  if(!jobs.length||trips>=2)return
  pause-=dt
  let [x,z,t]=route[stage],p=mate.position,a=x-p.x,b=z-p.z,len=Math.hypot(a,b)
- for(let {leg,arm,k} of limbs){leg.rotation.x=pause>0?0:k*Math.sin(time*9)*.46;arm.rotation.x=k===1?(pause>.1&&pause<1?1.92:.72):-leg.rotation.x}
+
  if(pause>0)return
- if(len>.06){let f=Math.min(1,dt*1.65/len);p.x+=a*f;p.z+=b*f;mate.rotation.y=Math.atan2(-a,-b);return}
+ if(len>.06){let f=Math.min(1,dt*1.65/len);p.x+=a*f;p.z+=b*f;let turn=Math.atan2(-a,-b)-mate.rotation.y;mate.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-12*dt));return}
  if(t!=null&&(trips===0||!jobs.some(j=>Math.hypot(j.x-x,j.z-z)<.9))){
  mess(x,z,t);total++;pause=.95;notice=t?'Roommate spilled a drink!':'Roommate dropped crumbs!';until=time+1.8}
  if(++stage===route.length){stage=0;trips++;pause=14}
@@ -202,21 +370,17 @@ let u=dx+(keys.KeyD||keys.ArrowRight||0)-(keys.KeyA||keys.ArrowLeft||0),v=dz+(ke
 let moving=l>.08&&!task&&jobs.length
 if(moving){
 let x=(u*cs+v*sn)/l,z=(v*cs-u*sn)/l,step=dt*3.15
-hero.rotation.y=Math.atan2(-x,-z);walk+=step*4
+hero.rotation.y+=Math.atan2(Math.sin(Math.atan2(-x,-z)-hero.rotation.y),Math.cos(Math.atan2(-x,-z)-hero.rotation.y))*(1-Math.exp(-18*dt));walk+=step*4
 if(free(p.x+x*step,p.z))p.x+=x*step
 if(free(p.x,p.z+z*step))p.z+=z*step}
-let stride=moving?Math.sin(walk)*.57:0,sm=task==='smoke',scrub=task&&!sm
+let sm=task==='smoke',scrub=task&&!sm
 elapsed+=dt
-let wave=Math.sin(elapsed*14),lift=sm?Math.min(1,elapsed*3,(2.4-elapsed)*3):0
-hero.rotation.x=scrub?(selected===2?-1.03:-.29)+.06*wave:0
-legs[0].rotation.x=stride-hero.rotation.x;legs[1].rotation.x=-stride-hero.rotation.x
-arms[0].rotation.x=-stride;arms[1].rotation.x=sm?2.15*lift:scrub?.98+.38*wave:.54+.15*stride
-arms[1].rotation.z=sm?-.35*lift:.12
-hand.rotation.x=sm?0:-.54
-tools.forEach((g,i)=>g.visible=i===(sm?3:selected))
-smoke.forEach((a,i)=>{let t=(elapsed-.7-i*.085);a.visible=sm&&t>0&&t<1;if(a.visible){a.position.set(.12*Math.sin(t*6+i),1.52+t*.86,-.28-t*.44);a.scale.setScalar(.08+t*.45);a.material.opacity=.38*(1-t)}})
+pace=T.MathUtils.damp(pace,moving?1:0,15,dt)
+gait=T.MathUtils.damp(gait,pause<=0&&trips<2&&jobs.length?1:0,10,dt)
+pose(friend,time*8,gait,-1,false)
+pose(player,walk,sm?0:pace,sm?elapsed:-1,scrub)
 if(scrub)task.g.scale.setScalar(Math.max(.001,1-elapsed/1.15))
-if(task&&elapsed>=(sm?2.4:1.15)){
+if(task&&elapsed>=(sm?3.65:1.15)){
 if(sm)energy=100
 else{energy-=25;s.remove(task.g);jobs.splice(jobs.indexOf(task),1)}
 task=null
@@ -226,18 +390,23 @@ let j=near()
 $('count').textContent=(total-jobs.length)+' / '+total
 $('bar').style.width=energy+'%'
 $('room').textContent=p.x<1.9?'THE LOUNGE':p.z<0?'KITCHEN':'BEDROOM'
-$('msg').textContent=!jobs.length?'Spotless!':task?(sm?'Smoke break…':'Cleaning…'):time<until&&energy?notice:!energy?'Out of stamina · Take a break':j?types[j.t]+'  ·  '+names[j.t]: 'Move to a sparkle  ✦  '+Math.hypot(jobs[0].x-p.x,jobs[0].z-p.z).toFixed(1)+' m'
+$('msg').textContent=!jobs.length?'Spotless!':task?(sm?(elapsed<1.65?'Lighting up…':'Smoke break…'):'Cleaning…'):time<until&&energy?notice:!energy?'Out of stamina · Take a break':j?types[j.t]+'  ·  '+names[j.t]: 'Move to a sparkle  ✦  '+Math.hypot(jobs[0].x-p.x,jobs[0].z-p.z).toFixed(1)+' m'
 $('action').textContent=!energy?'Smoke':j&&selected!==j.t?'Equip '+names[j.t]:'Clean'
-if(wide){let h=Math.max(9,9/cam.aspect)/Math.tan(cam.fov*pi/360);cam.position.set(0,h,h*.24);cam.lookAt(0,0,0)}
+if(wide&&!sm){let h=Math.max(9,9/cam.aspect)/Math.tan(cam.fov*pi/360);cam.position.set(0,h,h*.24);cam.lookAt(0,0,0)}
 else{
-let d=cam.aspect<1?4.4:4.9
-cam.position.set(p.x+sn*d,3.18,p.z+cs*d);cam.lookAt(p.x,1.09,p.z)
-if(sm){let rot=hero.rotation.y+2.45;cam.position.set(p.x+Math.sin(rot)*2,1.85,p.z+Math.cos(rot)*2);cam.lookAt(p.x,1.26,p.z)}
+let d=cam.aspect<1?3.22:3.85
+cam.position.set(p.x+sn*d,2.48,p.z+cs*d);cam.lookAt(p.x,1.02,p.z)
+if(sm){
+ let rot=hero.rotation.y+2.32+.22*elapsed/3.65
+ let dist=cam.aspect<1?.94:.78
+ cam.position.set(p.x+Math.sin(rot)*dist,1.61,p.z+Math.cos(rot)*dist)
+ cam.lookAt(p.x-Math.sin(hero.rotation.y)*.16,1.485,p.z-Math.cos(hero.rotation.y)*.16)
+}
 }
 let sight=new T.Raycaster(hero.position.clone().add(new V(0,1,0)),cam.position.clone().sub(hero.position).sub(new V(0,1,0)).normalize(),0,cam.position.distanceTo(hero.position))
 s.children.forEach(a=>{if(!a.isMesh||a===back||a.position.y<.5)return
 let q=cam.position,x=q.x-p.x,z=q.z-p.z,t=((a.position.x-p.x)*x+(a.position.z-p.z)*z)/(x*x+z*z||1)
-a.visible=wide||(!sight.intersectObject(a,false).length&&!(t>0&&t<1.25&&Math.abs(a.position.x-p.x-t*x)<a.scale.x*.5+.48&&Math.abs(a.position.z-p.z-t*z)<a.scale.z*.5+.48&&a.position.y+a.scale.y/2>1.1))})
+a.visible=(wide&&!sm)||(!sight.intersectObject(a,false).length&&!(t>0&&t<1.25&&Math.abs(a.position.x-p.x-t*x)<a.scale.x*.5+.48&&Math.abs(a.position.z-p.z-t*z)<a.scale.z*.5+.48&&a.position.y+a.scale.y/2>1.1))})
 r.render(s,cam);requestAnimationFrame(frame)}
 frame()
 </script></html>
