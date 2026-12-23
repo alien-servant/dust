@@ -1,0 +1,9 @@
+/Plugins/
+/Binaries/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/Builds/
+.vs/
+*.sln
+__pycache__/

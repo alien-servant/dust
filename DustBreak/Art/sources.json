@@ -1,0 +1,158 @@
+{
+  "throw_pillows_01.gltf": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/throw_pillows_01/throw_pillows_01_1k.gltf",
+    "dd3f985a4446c82035028392ae905b9d996b8be10316a4572a870561a57f76fa"
+  ],
+  "textures/throw_pillows_01_rough_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/throw_pillows_01/throw_pillows_01_rough_1k.jpg",
+    "05518d80893cd4b0a1390ccf1330e94ecae7f386b60e2b55761a1e9856e29f9b"
+  ],
+  "textures/throw_pillows_01_diff_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/throw_pillows_01/throw_pillows_01_diff_1k.jpg",
+    "1d52fb47f06b88b5079f20a99309ae1e94547e778a5f89614d70f842c0696412"
+  ],
+  "throw_pillows_01.bin": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/throw_pillows_01/throw_pillows_01.bin",
+    "cac134c38612894a301d265a0b2ad4ddbe57d15d7473d57592c397d445366476"
+  ],
+  "textures/throw_pillows_01_nor_gl_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/throw_pillows_01/throw_pillows_01_nor_gl_1k.jpg",
+    "074da9df1286aecf0d107bdd0839f0ec382fa99b16313626c7f6690d2765b4d7"
+  ],
+  "modern_coffee_table_01.gltf": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modern_coffee_table_01/modern_coffee_table_01_1k.gltf",
+    "a35d811da4c174d0c888f23353dda21501763dbf5505c66f57fef4b3f613e50c"
+  ],
+  "modern_coffee_table_01.bin": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/modern_coffee_table_01/modern_coffee_table_01.bin",
+    "b8fe0d49041b879a5d5962685a39e3daf009679f7b6a88ced1347e6dc6c0851e"
+  ],
+  "textures/modern_coffee_table_01_rough_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_coffee_table_01/modern_coffee_table_01_rough_1k.jpg",
+    "8013b48b0ebb845907f840afcae9cbc915a5205ac82ed99cbba31771febacb0f"
+  ],
+  "textures/modern_coffee_table_01_diff_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_coffee_table_01/modern_coffee_table_01_diff_1k.jpg",
+    "069b89dd3ef03ddcbb7b2e6a124b1903aa7848394509121aa19f87bd0ef0218c"
+  ],
+  "textures/modern_coffee_table_01_nor_gl_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_coffee_table_01/modern_coffee_table_01_nor_gl_1k.jpg",
+    "43e0d317d0f8418b130c0058c645225ee83b808b1dc0e5e7236bead3bdd77139"
+  ],
+  "wooden_floor_02.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wooden_floor_02/wooden_floor_02_diff_1k.jpg",
+    "82e56941b7554ad8069d3e5fffa149165b01f52bafa2f631f1618a6cf166fd88"
+  ],
+  "modern_wooden_cabinet.gltf": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modern_wooden_cabinet/modern_wooden_cabinet_1k.gltf",
+    "9c0765063297018e854d11bc27da3cbab3c33904a3be2f5c15f46635df7e857f"
+  ],
+  "modern_wooden_cabinet.bin": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/modern_wooden_cabinet/modern_wooden_cabinet.bin",
+    "04e664a95f52c48d0caa8c3148ab7e4ad4a0554b37a2a5c0e39dc6ed6c46cafe"
+  ],
+  "textures/modern_wooden_cabinet_nor_gl_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_wooden_cabinet/modern_wooden_cabinet_nor_gl_1k.jpg",
+    "f08b3d0619a60e2eac19c9d9c0d7dc0e3eb75af2692d84b32ddfd12d857c15ab"
+  ],
+  "textures/modern_wooden_cabinet_arm_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_wooden_cabinet/modern_wooden_cabinet_arm_1k.jpg",
+    "fad6df227ec6d431387b10bd244a0d087e89e6dce0b1c732df5c87f0a1def3f5"
+  ],
+  "textures/modern_wooden_cabinet_diff_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_wooden_cabinet/modern_wooden_cabinet_diff_1k.jpg",
+    "e494b67439da73775413d6aaea369ae05a8ebd7705be8df08dbcd2ee4fd545e4"
+  ],
+  "hanging_industrial_lamp.gltf": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/hanging_industrial_lamp/hanging_industrial_lamp_1k.gltf",
+    "97e31aac7c350bc40294e78f39f66d5aa998ac2703be1d09b5dab9ae7027876f"
+  ],
+  "textures/hanging_industrial_lamp_emissive_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/hanging_industrial_lamp/hanging_industrial_lamp_emissive_1k.jpg",
+    "ebf7fed3b0c1d6104d91b77195c7eb0e3da6927562ec4a612700b8afd7574099"
+  ],
+  "textures/hanging_industrial_lamp_nor_gl_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/hanging_industrial_lamp/hanging_industrial_lamp_nor_gl_1k.jpg",
+    "ef524876a1a4c5b6d7fb4c652d21e55474ee85b50b8896537fd60e82b288b5f0"
+  ],
+  "textures/hanging_industrial_lamp_diff_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/hanging_industrial_lamp/hanging_industrial_lamp_diff_1k.jpg",
+    "22cafeccd4421495c860f8c522bb9e45eaa19fda6ec3a2365dcb5b1db66aad96"
+  ],
+  "textures/hanging_industrial_lamp_arm_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/hanging_industrial_lamp/hanging_industrial_lamp_arm_1k.jpg",
+    "888d78437900b43874af5195694c7b867568c9a96ef528846ad7d001f9e096ae"
+  ],
+  "textures/hanging_industrial_lamp_glass_nor_gl_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/hanging_industrial_lamp/hanging_industrial_lamp_glass_nor_gl_1k.jpg",
+    "5393af7d78e85689cba7c7b198fafddcee540d3125ebd133799d56f19945d8bf"
+  ],
+  "hanging_industrial_lamp.bin": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/hanging_industrial_lamp/hanging_industrial_lamp.bin",
+    "12e8293535e816f1e8bebc94e95da092599909d3c1b9b6cc7384d90307db06ca"
+  ],
+  "sofa_02.gltf": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/sofa_02/sofa_02_1k.gltf",
+    "5df114209f9b956ccd4831eaeef469a81339ab371d0056eb6d5d29eee08eb431"
+  ],
+  "textures/sofa_02_diff_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/sofa_02/sofa_02_diff_1k.jpg",
+    "4ff65c782578b52eee89cb96cc4e258ce1b6848e1a7655019af1f7207c749840"
+  ],
+  "textures/sofa_02_arm_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/sofa_02/sofa_02_arm_1k.jpg",
+    "f2813f32cd9ec42a9080590d0953ac9e272d9baa0b22fdb5910bf325157393c6"
+  ],
+  "textures/sofa_02_nor_gl_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/sofa_02/sofa_02_nor_gl_1k.jpg",
+    "c97a359703a8ce1cee62cbd9dc4013b611d821afb7769810983b464ebc5d0cfe"
+  ],
+  "sofa_02.bin": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/sofa_02/sofa_02.bin",
+    "cb337e03211be0309afa1ded2b6cbb2d402c0f794aaf8828fba559d27a42d3f5"
+  ],
+  "plastered_wall_02.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_wall_02/plastered_wall_02_diff_1k.jpg",
+    "0a316ffd3f953a902325c06afb5a5863bbf71d13a353f9d85378562adca79603"
+  ],
+  "potted_plant_02.gltf": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/potted_plant_02/potted_plant_02_1k.gltf",
+    "c533dcce0d1aa4379eb7db04601a04983f8df2422b28578de922655a416e64a9"
+  ],
+  "textures/potted_plant_02_leaves_diff_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_leaves_diff_1k.jpg",
+    "3643dce6e6c0a9f40129bd837ec1a11802e8f43ea43cb29e58219d82e0ac632b"
+  ],
+  "potted_plant_02.bin": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/potted_plant_02/potted_plant_02.bin",
+    "9c9812482c78a59789ed32fa842b4cbd9365e09c900c31ebb998e5efe627fe97"
+  ],
+  "textures/potted_plant_02_pot_rough_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_pot_rough_1k.jpg",
+    "4e92ad8ee0f098050785d9a025e2c5a7d55bc7a7f7e1916cc7627fc7824a938f"
+  ],
+  "textures/potted_plant_02_leaves_rough_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_leaves_rough_1k.jpg",
+    "ac8959f70c0e91e77f3cd6fd3f73578b8aed64ac6c33fc34ac027a4e88276960"
+  ],
+  "textures/potted_plant_02_pot_diff_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_pot_diff_1k.jpg",
+    "684949bf24821d7e951d46915366b5a388d2e4ccaaa9d5284e718c83604705e9"
+  ],
+  "textures/potted_plant_02_leaves_nor_gl_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_leaves_nor_gl_1k.jpg",
+    "e0fe090ff7a511729c9bbe59df7288b400430fdab178529443dec75e0f06007d"
+  ],
+  "textures/potted_plant_02_pot_nor_gl_1k.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_pot_nor_gl_1k.jpg",
+    "981a68721c8b7b9ac26b96d0210334599d5e8f529362f505082c071a0a58e86c"
+  ],
+  "view.jpg": [
+    "https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/rooftop_day.jpg",
+    "c80a72873596dbc14ab651332af18a9353d5b369605172aa9c59aa5ee78a66e3"
+  ],
+  "base.obj": [
+    "https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/3dobjs/base.obj",
+    "8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c"
+  ]
+}
