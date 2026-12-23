@@ -3,6 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Dust Break — Babylon</title>
 <script src="https://cdn.babylonjs.com/babylon.js"></script>
+<script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:system-ui,sans-serif;color:#fff}
 #c{width:100%;height:100%;display:block;touch-action:none}
@@ -106,5 +107,31 @@ player.position.z=Math.max(-6.2,Math.min(6.2,player.position.z+z*sp));
 if(x||z)player.rotation.y=Math.atan2(x,z);
 camera.target.set(player.position.x*.35,1,player.position.z*.35-1);
 const t=performance.now()/300;messes.forEach((m,i)=>{if(!m.done)m.mesh.scaling.setAll(1+Math.sin(t+i)*.08)})});
+
+// REAL scanned assets (Poly Haven, CC0) — replace the box furniture
+['sofa','sofaback','table','bookcase','arcade','screen','vending','cart','coffeetabletop','mug','remote'].forEach(n=>{const m=scene.getMeshByName(n);if(m)m.isVisible=false});
+for(let i=0;i<12;i++){const m=scene.getMeshByName('book'+i);if(m)m.isVisible=false}
+for(let i=0;i<3;i++){['cushion','pillow'].forEach(k=>{const m=scene.getMeshByName(k+i);if(m)m.isVisible=false})}
+msg.textContent='Loading real scanned furniture…';
+let loadedCount=0;
+function loadModel(name,x,z,rotY,targetW){
+ const root='https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/'+name+'/';
+ BABYLON.SceneLoader.ImportMeshAsync('',root,name+'_1k.gltf',scene).then(r=>{
+  const rootNode=new BABYLON.TransformNode(name+'Root',scene);
+  r.meshes.forEach(m=>{if(m.parent===null)m.parent=rootNode;m.receiveShadows=true;shadowGen.addShadowCaster(m)});
+  const bb=rootNode.getHierarchyBoundingVectors();const size=bb.max.subtract(bb.min);
+  const sc=targetW/Math.max(size.x,.001);rootNode.scaling.setAll(sc);
+  rootNode.position.set(x,-bb.min.y*sc,z);rootNode.rotation.y=rotY;
+  loadedCount++;msg.textContent='Real furniture loaded: '+loadedCount+'/7 — walk to a mess.';
+ }).catch(e=>{msg.textContent='One asset failed to load: '+name});
+}
+loadModel('sofa_03',-3.8,-5.1,0,4.6);
+loadModel('modern_coffee_table_01',-3.8,-3.1,0,2.3);
+loadModel('modern_arm_chair_01',.6,-4.9,-.5,1.25);
+loadModel('wooden_bookshelf_worn',5.2,-6.1,0,2.6);
+loadModel('potted_plant_01',7.7,-5.6,0,1.1);
+loadModel('metal_trash_can',7.8,4.6,0,.75);
+loadModel('plastic_broom',6.6,5.4,.6,.55);
+
 hud();engine.runRenderLoop(()=>scene.render());addEventListener('resize',()=>engine.resize());
 </script></body></html>
