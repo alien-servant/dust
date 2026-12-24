@@ -65,9 +65,10 @@ nav button{border-radius:14px}nav .on{color:#12232a;background:#a1ebd1}
 <div id=portraitInfo><section hidden id=fitting><small>BODY FIT</small>
 <label>Height<input type=range id=stature min=91 max=109 value=100></label>
 <label>Build<input type=range id=build min=88 max=119 value=103></label>
+<div><button id=mood aria-label="Cycle expression">Natural</button><button id=lighting aria-label="Cycle lighting">Studio</button></div>
 <div><button id=zoomBody>Full body</button><button id=walkDemo>Walk</button><button id=restore>Reset</button></div>
 </section>
-<small>DUST BREAK</small><h2>The messy roommate</h2>Drag to rotate<button style="display:block" class=on id=returnGame>Back to game</button></div>
+<small>DUST BREAK</small><h2>The Messy One</h2>Drag to rotate<button style="display:block" class=on id=returnGame>Back to game</button></div>
 <div id=options><button id=inspect>Roommate</button><button id=map>Floor plan</button><button id=pause aria-label="Pause and settings">Ⅱ</button></div>
 <div id=menu hidden><article><small>DUST BREAK / SUNSET LOFT</small><h2>Shift paused</h2>
 <p>Tap a sparkle to walk over and clean it. Use Floor plan to reach another room. Drag the view to turn, or steer with the joystick.</p>
@@ -419,7 +420,7 @@ const buttons=[...document.querySelectorAll('nav button')]
 function select(i){if(task||paused)return;selected=i;buttons.forEach((b,j)=>b.classList.toggle('on',i===j))}
 buttons.forEach((b,i)=>b.onclick=()=>select(i))
 $('map').onclick=()=>{wide=!wide;$('map').textContent=wide?'Follow':'Floor plan'}
-function near(){let a=hero.position;let dist=j=>{let d=Math.hypot(j.x-a.x,j.z-a.z);if(d<1.72&&!clearLine(a,j))return Infinity;return d};jobs.sort((a,b)=>dist(a)-dist(b));return jobs.length&&dist(jobs[0])<1.72?jobs[0]:null}
+function near(){let a=hero.position;let dist=j=>{if(j.formed>time)return Infinity;let d=Math.hypot(j.x-a.x,j.z-a.z);if(d<1.72&&!clearLine(a,j))return Infinity;return d};jobs.sort((a,b)=>dist(a)-dist(b));return jobs.length&&dist(jobs[0])<1.72?jobs[0]:null}
 function act(chosen){
 if(paused)return
 target=null
@@ -457,7 +458,7 @@ function roam(dt){
  if(pause>0)return
  if(len>.06){roommateMoving=true;let f=Math.min(1,dt*1.65/len);p.x+=a*f;p.z+=b*f;let turn=Math.atan2(-a,-b)-mate.rotation.y;mate.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-12*dt));return}
  if(t!=null&&(trips===0||!jobs.some(j=>Math.hypot(j.x-x,j.z-z)<.9))){
- mess(x,z,t);total++;pause=.95;notice=t?'Roommate spilled a drink!':'Roommate dropped crumbs!';until=time+1.8}
+ mess(x,z,t);jobs[jobs.length-1].formed=time+.73;startDrop(x,z,t);total++;pause=1.75;notice=t?'Roommate spilled a drink!':'Roommate dropped crumbs!';until=time+1.8}
  if(++stage===route.length){stage=0;trips++;pause=14}
 }
 
@@ -483,12 +484,7 @@ let sm=task==='smoke',scrub=task&&!sm
 elapsed+=dt
 pace=T.MathUtils.damp(pace,moving?1:0,15,dt)
 gait=T.MathUtils.damp(gait,roommateMoving?1:0,10,dt)
-if(araBody)araBody.update(dt,gait,time<until?Math.sin(pi*Math.min(1,(until-time)/1.8)):0)
-else pose(friend,time*8,gait,-1,false)
-friend.head.userData.blink(Math.pow(Math.max(0,Math.cos(time*1.94+1)),340))
-friend.head.rotation.x-=time<until?.24*Math.sin((until-time)*1.74):0
-friend.head.rotation.y+=.13*Math.sin(time*1.6)
-cup.rotation.x=time<until&&notice.startsWith('Roommate spilled')?(araBody?-1.27:1.27)*Math.sin(pi*Math.min(1,(until-time)/1.8)):0
+animateRoommate(dt,p)
 pose(player,walk,sm?0:pace,sm?elapsed:-1,scrub)
 if(scrub)task.g.scale.setScalar(Math.max(.001,1-elapsed/1.15))
 if(task&&elapsed>=(sm?3.65:1.15)){
@@ -496,7 +492,7 @@ if(sm){energy=100;note(520)}
 else{energy-=25;cleaned(task);s.remove(task.g);task.g.children.forEach(m=>{if(m.isInstancedMesh)m.dispose();else m.traverse(q=>{if(q.isMesh&&q.geometry!==crumbGeo)q.geometry.dispose();if(q.material)q.material.dispose()})});jobs.splice(jobs.indexOf(task),1)}
 task=null
 if(!jobs.length){$('win').hidden=false;$('stats').textContent=total+' messes cleaned · '+breaks+' breaks · '+Math.round(time)+' seconds';scoreShift()}}
-jobs.forEach((j,i)=>{j.beacon.position.y=.6+.09*Math.sin(time*3+i);j.beacon.rotation.y=angle;j.beacon.rotation.x=wide?-1.34:-.32})
+jobs.forEach((j,i)=>{if(j.formed&&task!==j){j.g.scale.setScalar(.001+.999*T.MathUtils.smoothstep(time,j.formed,j.formed+.52));if(time>j.formed+.52)delete j.formed}j.beacon.position.y=.6+.09*Math.sin(time*3+i);j.beacon.rotation.y=angle;j.beacon.rotation.x=wide?-1.34:-.32})
 let j=near()
 $('count').textContent=(total-jobs.length)+' / '+total
 $('bar').style.width=energy+'%'
@@ -660,6 +656,30 @@ const patch=painted(g=>{
  g.fillStyle='#552417';g.fillRect(0,0,512,512);g.fillStyle='#ffdaa3';g.textAlign='center';g.font='italic 900 153px Arial';g.fillText('DUST',256,275);g.font='bold 74px Arial';g.fillText('B R E A K',256,370)
 })
 panel(0,.19,.141,.235,.123,patch,0,player.body)
+// Sunlight through the tall lounge windows, faded at the floor.
+const rays=new T.Group()
+s.add(rays)
+const shaft=new T.PlaneGeometry(1,1)
+const beamMat=new T.ShaderMaterial({
+ transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
+ vertexShader:`varying vec2 v; void main(){
+  v=uv;
+  vec3 p=position;
+  p.x+=.19*(1.-uv.y);
+  p.z=.86*(1.-uv.y);
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+ }`,
+ fragmentShader:`varying vec2 v; void main(){
+  float edge=smoothstep(0.,.24,v.x)*smoothstep(0.,.24,1.-v.x);
+  float falloff=smoothstep(.0,.88,v.y)*(1.-smoothstep(.84,1.,v.y));
+  gl_FragColor=vec4(1.,.67,.34,.073*edge*falloff);
+ }`
+})
+for(const x of [-6.6,-4.45,-2.3,-.15]){
+ const beam=new T.Mesh(shaft,beamMat)
+ beam.scale.set(1.94,3.55,5.65);beam.position.set(x,1.84,-5.83)
+ beam.frustumCulled=false;rays.add(beam)
+}
 const motes=new T.BufferGeometry(),coords=[]
 for(let i=0;i<390;i++)coords.push(rand()*16-8,rand()*3.6,rand()*9-5.7)
 motes.setAttribute('position',new T.Float32BufferAttribute(coords,3))
@@ -751,7 +771,7 @@ $('pause').onclick=$('resume').onclick=togglePause
 document.addEventListener('visibilitychange',()=>{keys={};reset();drag=null;downTap=null;hold=null;clock.getDelta();if(document.hidden&&!paused&&!preview)togglePause()})
 $('quality').onclick=()=>{
  fast=!fast;r.setPixelRatio(fast?.8:Math.min(devicePixelRatio,1.4))
- sun.castShadow=!fast;dust.visible=!fast
+ sun.castShadow=!fast;dust.visible=rays.visible=!fast
  $('quality').textContent=fast?'Graphics · Fast':'Graphics · Full'
 }
 addEventListener('pointerdown',()=>{
@@ -811,6 +831,9 @@ function digitalHead(head,assets){
    float dx=abs(abs(photo.x-.5)-.177);
    float eyeZone=(1.-smoothstep(.048,.091,dx))*(1.-smoothstep(.022,.046,abs(photo.y-.358)));
    vec3 natural=diffuseColor.rgb*vec3(.83,.64,.59);
+   float shade=smoothstep(.13,.29,photo.y);
+   color*=mix(.72,1.,shade);
+   color=mix(color,vec3(dot(color,vec3(.2126,.7152,.0722))),.083);
    diffuseColor.rgb=mix(natural,color*vec3(1.14,1.22,1.24),photo.z*(1.-eyeZone));
   `)
  }
@@ -869,10 +892,17 @@ function digitalHead(head,assets){
  head.userData.blink=t=>{
   let a=preview?studioTime:time
   gaze.value.set(.009*Math.tanh(7*Math.sin(a*1.9))+.009*Math.sin(a*.81),.006*Math.cos(a*1.5))
+  let surprise=preview?0:Math.exp(-(((time-spillStart-.62)/.34)**2))
+  let grin=preview?.18+.1*Math.sin(1.3*a):.08+.06*Math.sin(1.3*a)+.42*Math.exp(-(((time-spillStart-1.64)/.55)**2))
+  let brow=.1+.06*Math.sin(a*1.63)+.78*surprise
+  if(preview&&expression){
+   grin=[0,.79,.01,.02][expression];brow=[0,.37,.95,.02][expression]
+  }
+  if(!preview)gaze.value.x-=.012*lookYaw
   for(let m of made){
    m.morphTargetInfluences[0]=Math.min(1,t*1.1)
-   m.morphTargetInfluences[1]=.13+.11*Math.sin(1.3*a)
-   m.morphTargetInfluences[2]=.09+.08*Math.sin(1.63*a)
+   m.morphTargetInfluences[1]=grin
+   m.morphTargetInfluences[2]=brow
   }
  }
  // Rolled wool cuff, raised ribs and softly gathered crown.
@@ -991,6 +1021,7 @@ function outfit(body,hands){
  panel(-.102,.297,-.148,.079,.087,crest,pi+.49,body)
 }
 // Show the live actor in a separate portrait scene without advancing the shift.
+// Soft contact shading follows each shoe through both clips.
 const studio=new T.Scene(),portrait=new T.PerspectiveCamera(34,1,.025,8)
 const studioWall=document.createElement('canvas')
 studioWall.width=1024;studioWall.height=1024
@@ -1003,6 +1034,85 @@ for(let [x,y,z,c,i] of [[2,3,-3,0xffebdb,1.41],[-2,2,2,0xffc698,4.1],[-2,1,-2,0x
  let l=new T.DirectionalLight(c,i);l.position.set(x,y,z);studio.add(l)
 }
 let preview=false,turn=-.16,hold,oldPos=new V(),oldYaw=0,studioTime=0
+// Shared performance cues for the loft and the character viewer.
+let lookYaw=0,expression=0,lightMode=0,walkBlend=0,spillStart=-10,drink=false
+const studioLights=studio.children.filter(o=>o.isDirectionalLight)
+const lightSets=[
+ [[0xffebdb,1.41],[0xffc698,4.1],[0xbedfff,.64]],
+ [[0xffbd84,2.25],[0xff954d,4.9],[0x91caff,.42]],
+ [[0xa2c8ff,.72],[0x7daaff,4.5],[0xffb074,1.72]]
+]
+function relight(){
+ studioLights.forEach((light,i)=>{
+  let [color,power]=lightSets[lightMode][i]
+  light.color.setHex(color);light.intensity=power
+ })
+ studio.children.find(o=>o.isHemisphereLight).intensity=[1.13,.77,.42][lightMode]
+ studio.backgroundIntensity=[1,.63,.27][lightMode]
+ $('lighting').textContent=['Studio','Sunset','Night'][lightMode]
+}
+$('lighting').onclick=()=>{lightMode=(lightMode+1)%3;relight()}
+$('mood').onclick=()=>{
+ expression=(expression+1)%4
+ $('mood').textContent=['Natural','Grin','Surprised','Relaxed'][expression]
+}
+function performanceBlink(a){
+ const pulse=x=>Math.exp(-x*x)
+ const cycle=a%12.7
+ return pulse((cycle-2.1)/.073)+pulse((cycle-6.3)/.079)+.77*pulse((cycle-6.58)/.067)+pulse((cycle-10.16)/.083)
+}
+// Reuse a single batch for falling drops or crumbs and their first bounce.
+const bits=new T.InstancedMesh(new T.IcosahedronGeometry(.018,0),new T.MeshStandardMaterial(),24)
+bits.visible=false;bits.frustumCulled=false;s.add(bits)
+const bitPose=new T.Object3D(),landing=new V()
+let emitted=0
+const paths=Array.from({length:24},()=>({start:new V(),end:new V(),born:0}))
+function startDrop(x,z,t){
+ spillStart=time;drink=!!t;landing.set(x,.065,z);emitted=0
+ bits.material.color.setHex(drink?0x66c5ef:0xfcb643)
+ bits.material.roughness=drink?.14:.86
+}
+function scatter(age){
+ if(age<0||age>1.75){bits.visible=false;return}
+ const amount=fast?12:24
+ let n=0
+ for(let i=0;i<amount;i++){
+  let path=paths[i],delay=.36+i*.49/amount
+  if(age<delay)break
+  if(i>=emitted){
+   emitted=i+1;path.born=age
+   if(drink)cup.localToWorld(path.start.set(0,.095,-.048))
+   else if(araBody)araBody.leftHand.getWorldPosition(path.start)
+   else mate.localToWorld(path.start.set(.32,.94,-.22))
+   const radius=.1+.33*((i*17)%23)/23
+   path.end.copy(landing)
+   path.end.x+=radius*Math.sin(i*2.4);path.end.z+=radius*.75*Math.cos(i*2.4)
+  }
+  let duration=Math.sqrt(2*Math.max(.1,path.start.y-path.end.y)/9.81),u=(age-path.born)/duration
+  if(u>=1.45)continue
+  bitPose.position.lerpVectors(path.start,path.end,Math.min(u,1)+.38*Math.max(0,u-1))
+  bitPose.position.y=u<1?T.MathUtils.lerp(path.start.y,path.end.y,u*u):path.end.y+.095*Math.sin(pi*(u-1)/.45)
+  bitPose.rotation.set(drink?0:u*8,i,drink?0:u*6)
+  bitPose.scale.set(1,drink&&u<1?1+u*2:1,1).multiplyScalar(Math.min(1,(1.45-u)*4))
+  bitPose.updateMatrix();bits.setMatrixAt(n++,bitPose.matrix)
+ }
+ bits.count=n;bits.visible=n>0;bits.instanceMatrix.needsUpdate=true
+}
+function animateRoommate(dt,p){
+ let age=time-spillStart,reaction=age<1.8?Math.sin(pi*age/1.8):0
+ const x=p.x-mate.position.x,z=p.z-mate.position.z
+ const bearing=Math.atan2(-x,-z)-mate.rotation.y
+ const angle=Math.atan2(Math.sin(bearing),Math.cos(bearing))
+ const interest=(1-T.MathUtils.smoothstep(Math.hypot(x,z),1.3,4.3))*(1-T.MathUtils.smoothstep(Math.abs(angle),1.2,2.2))
+ lookYaw=T.MathUtils.damp(lookYaw,T.MathUtils.clamp(angle,-.68,.68)*interest*(1-gait*.8),5,dt)
+ if(araBody)araBody.update(dt,gait,drink?reaction:0)
+ else pose(friend,time*8,gait,-1,false)
+ friend.head.userData.blink(performanceBlink(time))
+ friend.head.rotation.set(-.37*reaction+.019*Math.sin(time*1.7),lookYaw*(1-reaction)+.075*Math.sin(time*1.37),.08*reaction+.015*Math.cos(time*1.82))
+ cup.rotation.x=drink?(araBody?-1.48:1.48)*reaction:0
+ scatter(age)
+}
+
 function showMate(){
  preview=!preview;keys={};reset();drag=null;downTap=null;hold=null
  document.body.classList.toggle('portrait',preview)
@@ -1028,13 +1138,14 @@ function drawPortrait(){
  if(araBody){
   let h=mate.scale.y,phone=portrait.aspect<1
   if(whole){
-   portrait.position.set(0,1.34*h,-(phone?4.73:3.91)*h)
-   portrait.lookAt(0,(phone?.91:.94)*h,0)
+   portrait.position.set(0,1.34*h,-(phone?5.04:3.91)*h)
+   portrait.lookAt(0,(phone?.845:.94)*h,0)
   }else{
-   portrait.position.set(0,1.705*h,phone?-1.34:-1.085)
+   portrait.position.set(0,1.705*h,phone?-1.31:-1.085)
    portrait.lookAt(-.043*Math.sin(turn),1.67*h,0)
   }
-  araBody.update(delta,demo?1:0,0)
+  walkBlend=T.MathUtils.damp(walkBlend,demo?1:0,8,delta)
+  araBody.update(delta,walkBlend,0)
   if(!whole){
    let point=friend.head.localToWorld(new V(0,.065,-.026))
    portrait.position.x=point.x
@@ -1043,7 +1154,7 @@ function drawPortrait(){
  }else pose(friend,0,0,-1,false)
  friend.body.position.y=.92+.006*Math.sin(2.1*a)
  friend.head.rotation.set(.019*Math.sin(1.67*a),.065*Math.sin(1.05*a),-.018)
- friend.head.userData.blink(Math.pow(Math.max(0,Math.cos(2*a+1)),320))
+ friend.head.userData.blink(performanceBlink(a))
  r.render(studio,portrait)
 }
 
@@ -1114,7 +1225,7 @@ function attachBody(data){
    float x=abs(rest.x),y=rest.y,z=rest.z;
    vec3 navy=vec3(.013,.024,.043),gold=vec3(.75,.54,.29);
    if(section<.5){
-    float occlusion=1.-.14*smoothstep(1.54,1.61,y);
+    float occlusion=1.-.34*smoothstep(1.51,1.61,y);
     diffuseColor.rgb=texture2D(bodyTexture,skinUV).rgb*vec3(.83,.64,.59)*occlusion;
    }
    if(section>7.5&&section<13.5){
@@ -1179,6 +1290,13 @@ function attachBody(data){
  let model=new T.SkinnedMesh(geometry,material)
  model.bind(new T.Skeleton(bones.slice(2)))
  model.castShadow=model.receiveShadow=true;model.frustumCulled=false;rig.add(model)
+ const feet=['LeftFoot','RightFoot'].map(name=>{
+  const foot=bones.find(b=>b.name===name)
+  if(!foot)return null
+  const contact=group(0,0,0,mate)
+  shadow(contact,0,0,.32,.50)
+  return {foot,contact}
+ }).filter(Boolean)
  const mixer=new T.AnimationMixer(rig)
  const [walking,standing]=data.clips.map(([name,raw,tracks])=>{
   let times=decode(raw,Float32Array)
@@ -1217,17 +1335,25 @@ function attachBody(data){
  function update(dt,speed,spill){
   speed=T.MathUtils.clamp(speed,0,1);walking.setEffectiveWeight(speed);standing.setEffectiveWeight(1-speed);mixer.update(dt)
   // Keep the right elbow tucked and the drink upright while the legs follow the walk cycle.
-  orient(jointsByName.RightArm,new V(-.20,-1,.08))
+  const beat=preview?studioTime:time
+  const breath=.5+.5*Math.sin(beat*1.53)
+  rig.position.y=.004*breath*(1-speed)
+  orient(jointsByName.RightArm,new V(-.20-spill*.13,-1,.08+.032*breath+speed*.048*Math.sin(beat*6.4)))
   orient(jointsByName.RightForeArm,new V(.14,.23-spill*.58,1))
   orient(jointsByName.RightHand,new V(.1,.12,1))
   holder.quaternion.copy(holder.parent.getWorldQuaternion(targetQ)).invert().multiply(rig.getWorldQuaternion(new T.Quaternion()))
   friend.head.rotation.set(0,0,0);rig.updateWorldMatrix(true,true);model.skeleton.update()
+  for(const {foot,contact} of feet){
+   const at=mate.worldToLocal(foot.getWorldPosition(contact.position))
+   contact.children[0].material.opacity=.68*(1-T.MathUtils.smoothstep(at.y,.09,.27))
+   at.y=0;at.z-=.057
+  }
  }
- mate.clear();mate.add(rig);shadow(mate,0,0,1.16,.76)
+ mate.clear();mate.add(rig,...feet.map(f=>f.contact));shadow(mate,0,0,1.16,.76)
  headPivot.add(friend.head);friend.head.position.set(0,0,0);friend.head.scale.setScalar(1.02)
  holder.add(cup);cup.position.set(.035,0,.018);cup.scale.setScalar(.83)
  mate.scale.set(1.03,1,1.03)
- return {update,rig,model,bones}
+ return {update,rig,model,bones,leftHand:jointsByName.LeftHand}
 }
 let araBody
 if(window.DustRig){
@@ -1251,7 +1377,7 @@ if(araBody){
  $('stature').oninput=$('build').oninput=sizeMate
  $('zoomBody').onclick=()=>{whole=!whole;$('zoomBody').textContent=whole?'Face':'Full body'}
  $('walkDemo').onclick=()=>{demo=!demo;$('walkDemo').textContent=demo?'Stand':'Walk'}
- $('restore').onclick=()=>{$('stature').value=100;$('build').value=103;sizeMate()}
+ $('restore').onclick=()=>{turn=-.16;expression=lightMode=0;relight();$('mood').textContent='Natural';$('stature').value=100;$('build').value=103;sizeMate()}
  sizeMate()
 }
 
